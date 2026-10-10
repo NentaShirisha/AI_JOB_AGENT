@@ -1,0 +1,87 @@
+from decimal import Decimal, InvalidOperation
+
+from django.db.models import Q
+from rest_framework import generics, permissions, status
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from candidates.models import Candidate
+from jobs.models import Job, JobPreference
+
+from .exceptions import SemanticModelUnavailable
+from .models import JobMatch
+from .scoring import calculate_match
+from .serializers import JobMatchSerializer
+
+
+def get_candidate(user):
+    candidate, _ = Candidate.objects.get_or_create(
+        user=user,
+        defaults={
+            "full_name": user.get_full_name() or user.username,
+            "email": user.email or "",
+        },
+    )
+    return candidate
+
+
+def get_visible_job(user, pk):
+    return Job.objects.filter(Q(created_by__isnull=True) | Q(created_by=user), pk=pk).first()
+
+
+class JobMatchView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, pk):
+        job = get_visible_job(request.user, pk)
+        if job is None:
+            return Response({"detail": "Job not found."}, status=status.HTTP_404_NOT_FOUND)
+        candidate = get_candidate(request.user)
+        preference, _ = JobPreference.objects.get_or_create(candidate=candidate)
+        try:
+            result = calculate_match(candidate, job, preference)
+        except SemanticModelUnavailable as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        match, _ = JobMatch.objects.update_or_create(
+            candidate=candidate, job=job, defaults=result
+        )
+        return Response(JobMatchSerializer(match).data)
+
+
+class JobMatchListView(generics.ListAPIView):
+    serializer_class = JobMatchSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        return JobMatch.objects.filter(candidate__user=self.request.user).select_related("job")
+
+
+class RecommendedJobsView(JobMatchListView):
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        try:
+            minimum_score = Decimal(self.request.query_params.get("min_score", "70"))
+        except InvalidOperation:
+            minimum_score = Decimal("70")
+        queryset = queryset.filter(overall_score__gte=minimum_score)
+
+        search = self.request.query_params.get("search", "").strip()
+        if search:
+            queryset = queryset.filter(
+                Q(job__title__icontains=search)
+                | Q(job__company__icontains=search)
+                | Q(job__description__icontains=search)
+            )
+
+        remote = self.request.query_params.get("remote")
+        if remote == "true":
+            queryset = queryset.filter(job__remote=True)
+        elif remote == "false":
+            queryset = queryset.filter(job__remote=False)
+
+        candidate = get_candidate(self.request.user)
+        preference = getattr(candidate, "job_preference", None)
+        if preference:
+            for company in preference.excluded_companies:
+                queryset = queryset.exclude(job__company__iexact=company)
+        return queryset

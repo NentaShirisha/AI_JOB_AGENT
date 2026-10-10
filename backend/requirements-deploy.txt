@@ -1,0 +1,18 @@
+# Server install for free cloud hosting (Render). Skips torch/sentence-transformers,
+# scikit-learn, nltk and Playwright: matching falls back to built-in TF-IDF and the
+# "open listing" feature becomes a normal link. Local development keeps ../requirements.txt.
+Django>=5.0,<7.0
+djangorestframework>=3.15,<4.0
+djangorestframework-simplejwt>=5.3,<6.0
+django-cors-headers>=4.3,<5.0
+python-dotenv>=1.0,<2.0
+celery>=5.3,<6.0
+redis>=5.0,<6.0
+psycopg2-binary>=2.9,<3.0
+PyMuPDF>=1.24,<2.0
+python-docx>=1.1,<2.0
+jsonschema>=4.21,<5.0
+Pillow>=10.0,<12.0
+whitenoise>=6.7,<7.0
+gunicorn>=23.0,<24.0
+django-storages[s3]>=1.14,<2.0

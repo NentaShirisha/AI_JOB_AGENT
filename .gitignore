@@ -1,0 +1,21 @@
+.env
+*.pyc
+__pycache__/
+.venv/
+venv/
+node_modules/
+dist/
+db.sqlite3
+media/
+*.log
+.coverage
+htmlcov/
+.pytest_cache/
+frontend/dist/
+.idea/
+.vscode/
+# Personal documents (resumes) must never be committed
+/*.pdf
+/*.docx
+backend/staticfiles/
+.claude/

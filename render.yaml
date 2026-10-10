@@ -1,0 +1,48 @@
+# Render Blueprint for the Django API (https://render.com/docs/blueprint-spec).
+# Secrets marked "sync: false" are entered in the Render dashboard, never committed.
+services:
+  - type: web
+    name: jobagent-api
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements-deploy.txt && python manage.py collectstatic --noinput
+    startCommand: python manage.py migrate --noinput && gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --timeout 180
+    healthCheckPath: /api/health/
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.13.5"
+      - key: DEBUG
+        value: "False"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false # Neon Postgres connection string (…?sslmode=require)
+      - key: ALLOWED_HOSTS
+        value: ".onrender.com"
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false # your Vercel URL, e.g. https://jobagent.vercel.app
+      - key: CORS_ALLOWED_ORIGIN_REGEXES
+        value: "^https://.*\\.vercel\\.app$"
+      - key: CSRF_TRUSTED_ORIGINS
+        sync: false # same as CORS_ALLOWED_ORIGINS
+      - key: CELERY_TASK_ALWAYS_EAGER
+        value: "True" # no Redis/worker on the free plan; tasks run inline
+      - key: AI_PROVIDER
+        value: groq
+      - key: AI_FALLBACK_PROVIDERS
+        value: gemini
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: JSEARCH_API_KEY
+        sync: false
+      - key: ADZUNA_APP_ID
+        sync: false
+      - key: ADZUNA_APP_KEY
+        sync: false
+      - key: ADZUNA_COUNTRY
+        value: in
+      - key: JOOBLE_API_KEY
+        sync: false
