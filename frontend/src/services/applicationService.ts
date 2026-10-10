@@ -1,4 +1,4 @@
-import { apiRequest } from "./api";
+import { apiDownload, apiRequest } from "./api";
 
 export interface ApplicationQuestion {
   id: number;
@@ -6,6 +6,19 @@ export interface ApplicationQuestion {
   generated_answer: string;
   candidate_answer: string;
   approved: boolean;
+}
+
+export interface TailoredCV {
+  name: string;
+  headline: string;
+  contact: Partial<Record<"email" | "phone" | "location" | "linkedin" | "github" | "portfolio", string>>;
+  summary: string;
+  skills: string[];
+  experience: { designation: string; company: string; start_date: string; end_date: string; bullets: string[] }[];
+  projects: { name: string; description: string; technologies: string[] }[];
+  education: { degree: string; institution: string; specialization: string; start_year: string; end_year: string }[];
+  certifications: string[];
+  achievements: string[];
 }
 
 export interface Application {
@@ -21,6 +34,8 @@ export interface Application {
     resume_suggestions?: string[];
     relevant_projects?: string[];
     skills_to_highlight?: string[];
+    tailored_cv?: TailoredCV | null;
+    cv_error?: string;
   };
   preparation_error: string;
   applied_at: string | null;
@@ -66,4 +81,16 @@ export function assistApplication(id: number) {
     `/applications/${id}/assist/`,
     { method: "POST" },
   );
+}
+
+export function regenerateCV(id: number) {
+  return apiRequest<Application>(`/applications/${id}/cv/`, { method: "POST" });
+}
+
+export function saveCV(id: number, cv: TailoredCV) {
+  return apiRequest<Application>(`/applications/${id}/cv/`, { method: "PUT", body: JSON.stringify({ tailored_cv: cv }) });
+}
+
+export function downloadCV(id: number, type: "pdf" | "docx") {
+  return apiDownload(`/applications/${id}/cv/download/?type=${type}`, `CV.${type}`);
 }

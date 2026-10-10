@@ -18,9 +18,10 @@ The agent then searches live job openings from several job sources - including
 postings from LinkedIn, Indeed, Naukri and company career sites - filtered by
 role, location and how recently the job was posted. Every job is scored
 against the resume so the best fits come first, with matched and missing
-skills shown. For any job, the AI drafts a cover letter and answers to
-application questions using only facts from the resume, and the candidate
-tracks every application from 'saved' to 'selected'. The AI part runs locally,
+skills shown. For any job, the AI drafts a cover letter, a CV tailored to that job, and
+answers to application questions using only facts from the resume, and the
+candidate a tailored CV (PDF/Word) and tracks every application from
+'saved' to 'selected'. The AI part runs locally,
 so there are no paid LLM costs and the resume never leaves the computer."
 
 
@@ -263,16 +264,31 @@ Semantic similarity explained simply:
    degrees, metrics or dates; if information is missing, say so.
 4. It returns JSON: cover letter, resume suggestions, relevant projects,
    skills to highlight, and an answer for each question.
-5. The user edits everything, then clicks "Approve & continue".
+5. TAILORED CV (one per job): a second AI call rewrites the CV for that job.
+   - The AI only chooses and rewords. It refers to experience and projects by
+     index number, and may only pick skills from the resume's own list.
+   - Code then copies the facts from the parsed resume: name, contact,
+     companies, job titles, dates, education, certifications. Anything the
+     AI invents (a skill not in the resume, a job index that doesn't exist)
+     is dropped automatically.
+   - Result: headline + summary aimed at the job, skills reordered by
+     relevance, experience bullets using the job's keywords, the most
+     relevant projects first.
+   - The user edits it on screen and downloads it as PDF (PyMuPDF Story,
+     HTML -> PDF) or Word (python-docx). Single-column, plain-text layout so
+     applicant tracking systems (ATS) can read it.
+   - If the CV step fails (e.g. AI rate limit), the cover letter is still
+     saved and the user can click "Generate CV with AI" later.
+6. The user edits everything, then clicks "Approve & continue".
    (Human-in-the-loop: nothing is sent without the user's review.)
-6. After approval, Playwright can open the original listing in a visible
+7. After approval, Playwright can open the original listing in a visible
    browser for the user to submit manually. The app never logs in to job
    sites, never bypasses CAPTCHA, never auto-submits.
-7. Tracking: each application moves through statuses
+8. Tracking: each application moves through statuses
    Saved -> Preparing -> Ready for review -> Approved -> Applied ->
    Under review -> Interview -> Rejected / Selected.
    "Applied" records the date automatically.
-8. Analytics page: number of jobs, matches, applications per stage,
+9. Analytics page: number of jobs, matches, applications per stage,
    response rate, interview rate, rejections, selections.
 
 
@@ -351,7 +367,7 @@ Semantic similarity explained simply:
 11. TESTING AND HOW TO RUN
 -------------------------------------------------------------------------------
 
-Automated tests: 48 backend tests (Django test runner) covering auth,
+Automated tests: 63 backend tests (Django test runner) covering auth,
 profile, resume upload, parsing helpers, job search providers (mocked API
 responses), date filters, relevance filter, ranking, matching,
 recommendations, applications, tracking, analytics.
@@ -386,6 +402,8 @@ Main API endpoints:
   POST /api/matches/jobs/{id}/                     Score one job
   GET /api/recommendations/                        Best matches
   POST /api/applications/prepare/                  AI cover letter/answers
+  POST/PUT /api/applications/{id}/cv/              Regenerate / save tailored CV
+  GET /api/applications/{id}/cv/download/?type=pdf|docx   Download CV
   POST /api/applications/{id}/approve/             Human approval
   GET /api/analytics/                              Pipeline statistics
 
@@ -433,6 +451,12 @@ A: Matching many jobs or running the AI can take seconds to minutes. Celery
 Q: Why Django REST Framework + React instead of one framework?
 A: Clean separation: the backend is a reusable JSON API (could serve a
    mobile app later), the frontend is a fast single-page app.
+
+Q: How do you make sure the AI-written CV doesn't lie?
+A: The model never writes facts directly. It returns index numbers and
+   reworded text; my code copies names, companies, dates and education from
+   the parsed resume and drops any skill or entry that isn't in the resume.
+   The candidate then reviews and edits before downloading.
 
 Q: How is it secured?
 A: JWT auth, per-user data isolation, private file serving, upload

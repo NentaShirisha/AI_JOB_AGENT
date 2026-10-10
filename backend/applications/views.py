@@ -1,4 +1,5 @@
 from django.db import transaction
+from django.http import HttpResponse
 from django.db.models import Q
 from django.utils import timezone
 from rest_framework import generics, permissions, status
@@ -6,6 +7,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from ai.application_generator import ApplicationGenerator, ApplicationPreparationError
+from ai.cv_generator import CVGenerator
 from ai.exceptions import AIServiceError
 from automation.application_assistant import ApplicationAssistant
 from automation.exceptions import AutomationNotPermitted, AutomationUnavailable
@@ -13,6 +15,7 @@ from candidates.models import Candidate
 from jobs.models import Job
 from resumes.models import Resume
 
+from .cv_export import filename_for, normalize_cv, to_docx, to_pdf
 from .models import Application, ApplicationQuestion
 from .serializers import (
     ApplicationSerializer,
@@ -33,6 +36,25 @@ def get_candidate(user):
 
 def visible_job(user, job_id):
     return Job.objects.filter(Q(created_by__isnull=True) | Q(created_by=user), id=job_id).first()
+
+
+def job_context(job):
+    return {
+        "title": job.title,
+        "company": job.company,
+        "description": job.description,
+        "location": job.location,
+        "skills": job.skills,
+        "experience_required": job.experience_required,
+    }
+
+
+def generate_cv(resume, job) -> tuple[dict | None, str]:
+    """Tailored CV for this job; a failure here must not lose the cover letter."""
+    try:
+        return CVGenerator().generate(resume.parsed_data or {}, job_context(job)), ""
+    except AIServiceError as exc:
+        return None, str(exc)
 
 
 def candidate_context(candidate):
@@ -112,14 +134,7 @@ class ApplicationPrepareView(APIView):
             preparation = ApplicationGenerator().generate(
                 candidate_context(candidate),
                 {"parsed_data": resume.parsed_data, "extracted_text": resume.extracted_text[:50000]},
-                {
-                    "title": job.title,
-                    "company": job.company,
-                    "description": job.description,
-                    "location": job.location,
-                    "skills": job.skills,
-                    "experience_required": job.experience_required,
-                },
+                job_context(job),
                 questions,
             )
         except (AIServiceError, ApplicationPreparationError) as exc:
@@ -128,12 +143,15 @@ class ApplicationPrepareView(APIView):
             application.save(update_fields=["status", "preparation_error", "updated_at"])
             return Response({"detail": str(exc), "application_id": application.id}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
 
+        tailored_cv, cv_error = generate_cv(resume, job)
         with transaction.atomic():
             application.cover_letter = preparation["cover_letter"]
             application.preparation_data = {
                 "resume_suggestions": preparation["resume_suggestions"],
                 "relevant_projects": preparation["relevant_projects"],
                 "skills_to_highlight": preparation["skills_to_highlight"],
+                "tailored_cv": tailored_cv,
+                "cv_error": cv_error,
             }
             application.status = Application.Status.READY_FOR_REVIEW
             application.preparation_error = ""
@@ -224,3 +242,65 @@ class ApplicationAssistantView(APIView):
         except AutomationUnavailable as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
         return Response(result)
+
+
+def _owned_application(request, pk):
+    return Application.objects.filter(pk=pk, candidate__user=request.user).select_related("job", "resume").first()
+
+
+class ApplicationCVView(APIView):
+    """POST regenerates the tailored CV with AI; PUT saves the user's edits."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, pk):
+        application = _owned_application(request, pk)
+        if application is None:
+            return Response({"detail": "Application not found."}, status=status.HTTP_404_NOT_FOUND)
+        if application.resume is None or not application.resume.parsed_data:
+            return Response({"detail": "Parse a resume before generating a CV."}, status=status.HTTP_400_BAD_REQUEST)
+        tailored_cv, cv_error = generate_cv(application.resume, application.job)
+        if tailored_cv is None:
+            return Response({"detail": cv_error}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        application.preparation_data = {**application.preparation_data, "tailored_cv": tailored_cv, "cv_error": ""}
+        application.save(update_fields=["preparation_data", "updated_at"])
+        return Response(ApplicationSerializer(application).data)
+
+    def put(self, request, pk):
+        application = _owned_application(request, pk)
+        if application is None:
+            return Response({"detail": "Application not found."}, status=status.HTTP_404_NOT_FOUND)
+        try:
+            cv = normalize_cv(request.data.get("tailored_cv"))
+        except ValueError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        application.preparation_data = {**application.preparation_data, "tailored_cv": cv, "cv_error": ""}
+        application.save(update_fields=["preparation_data", "updated_at"])
+        return Response(ApplicationSerializer(application).data)
+
+
+class ApplicationCVDownloadView(APIView):
+    """GET ?type=pdf|docx returns the saved tailored CV as a file."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request, pk):
+        application = _owned_application(request, pk)
+        if application is None:
+            return Response({"detail": "Application not found."}, status=status.HTTP_404_NOT_FOUND)
+        try:
+            cv = normalize_cv((application.preparation_data or {}).get("tailored_cv"))
+        except ValueError:
+            return Response({"detail": "Generate the CV first."}, status=status.HTTP_400_BAD_REQUEST)
+        kind = request.query_params.get("type", "pdf").lower()
+        if kind == "docx":
+            body = to_docx(cv)
+            content_type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        elif kind == "pdf":
+            body = to_pdf(cv)
+            content_type = "application/pdf"
+        else:
+            return Response({"detail": "type must be pdf or docx."}, status=status.HTTP_400_BAD_REQUEST)
+        response = HttpResponse(body, content_type=content_type)
+        response["Content-Disposition"] = f'attachment; filename="{filename_for(cv, application.job.title, kind)}"'
+        return response

@@ -99,7 +99,7 @@ export default function JobMatchList({ matches }: { matches: JobMatch[] }) {
                 </a>
               )}
               <Link to={`/applications/prepare/${match.job}`} className="rounded-lg border border-brand-600 px-3 py-1.5 text-sm font-medium text-brand-700 hover:bg-brand-50 dark:text-brand-100">
-                Prepare cover letter & answers
+                Prepare CV & cover letter
               </Link>
             </div>
           </article>

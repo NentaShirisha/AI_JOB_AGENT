@@ -37,6 +37,9 @@ class ApplicationApiTests(TestCase):
             parse_status=Resume.ParseStatus.PARSED,
         )
         self.resume.file.save("resume.docx", ContentFile(b"resume"), save=True)
+        cv_patch = patch("applications.views.CVGenerator.generate", return_value={"name": "Test", "skills": []})
+        cv_patch.start()
+        self.addCleanup(cv_patch.stop)
 
     @patch("applications.views.ApplicationGenerator.generate")
     def test_prepare_persists_grounded_draft_and_questions(self, generate):
