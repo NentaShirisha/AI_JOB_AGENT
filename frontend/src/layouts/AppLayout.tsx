@@ -44,8 +44,8 @@ export default function AppLayout() {
     <div className="min-h-screen lg:flex">
       <aside className="border-b border-line bg-surface lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-60 lg:shrink-0 lg:flex-col lg:border-b-0 lg:border-r">
         <div className="flex items-center justify-between px-5 py-4 lg:block lg:py-6">
-          <p className="font-serif text-xl font-semibold tracking-tight">Jobagent</p>
-          <p className="hidden text-xs text-muted lg:mt-0.5 lg:block">Find work that fits your resume</p>
+          <p className="font-serif text-xl font-semibold tracking-tight">Disha</p>
+          <p className="hidden text-xs text-muted lg:mt-0.5 lg:block">Find jobs that fit, apply with a tailored CV</p>
           <button type="button" onClick={logout} className="btn btn-ghost btn-sm lg:hidden">
             Sign out
           </button>
