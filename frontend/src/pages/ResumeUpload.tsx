@@ -1,6 +1,6 @@
 import { ChangeEvent, useEffect, useState } from "react";
 import JobFilters, { DEFAULT_FILTERS } from "../components/JobFilters";
-import JobMatchList, { PortalLinks, SourceNote } from "../components/JobMatchList";
+import JobMatchList, { PortalLinks } from "../components/JobMatchList";
 import PageHeader from "../components/PageHeader";
 import { ApiError } from "../services/api";
 import {
@@ -88,7 +88,6 @@ function JobResults({ results }: { results: ResumeJobResults }) {
       {results.warnings.map((warning) => (
         <p key={warning} className="notice notice-warn">{warning}</p>
       ))}
-      <SourceNote sources={results.sources} />
       {results.matches.length === 0 ? (
         <p className="empty">No similar jobs right now. Try a longer “Date posted” range, or add preferred roles in Preferences.</p>
       ) : (

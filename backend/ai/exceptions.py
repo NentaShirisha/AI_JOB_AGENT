@@ -1,3 +1,8 @@
+import logging
+
+logger = logging.getLogger(__name__)
+
+
 class AIServiceError(Exception):
     """Base error for AI services (Ollama, Groq, Gemini)."""
 
@@ -5,17 +10,14 @@ class AIServiceError(Exception):
 class OllamaUnavailableError(AIServiceError):
     def __init__(self, message=None):
         super().__init__(
-            message
-            or "Ollama is not running. Install Ollama, start it, and pull your model "
-            "(see README), or set AI_PROVIDER=groq / gemini in .env."
+            message or "The AI service isn't available right now. Please try again in a few minutes."
         )
 
 
 class OllamaModelNotFoundError(AIServiceError):
     def __init__(self, model: str):
-        super().__init__(
-            f"Ollama model '{model}' is not available. Run: ollama pull {model}"
-        )
+        logger.warning("Ollama model %r is not installed; run `ollama pull %s`.", model, model)
+        super().__init__("The AI service isn't available right now. Please try again in a few minutes.")
 
 
 class ResumeParseError(AIServiceError):

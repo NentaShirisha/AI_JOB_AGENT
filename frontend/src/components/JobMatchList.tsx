@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import type { JobMatch, JobSource, PortalLink } from "../services/jobService";
+import type { JobMatch, PortalLink } from "../services/jobService";
 
 function postedLabel(value: string | null) {
   if (!value) return "";
@@ -43,24 +43,6 @@ export function PortalLinks({ links, query }: { links: PortalLink[]; query?: str
   );
 }
 
-export function SourceNote({ sources }: { sources: JobSource[] }) {
-  const disabled = sources.filter((source) => !source.enabled);
-  if (!disabled.length) return null;
-  return (
-    <details className="notice notice-warn">
-      <summary className="cursor-pointer">
-        Searching {sources.length - disabled.length} of {sources.length} job sources. Add free API keys to include more.
-      </summary>
-      <ul className="mt-2 list-disc space-y-1 pl-5 text-[13px]">
-        {disabled.map((source) => (
-          <li key={source.name}>
-            <strong>{source.name}</strong> ({source.covers}): set <code>{source.setting_names.join(" + ")}</code> in <code>.env</code>.
-          </li>
-        ))}
-      </ul>
-    </details>
-  );
-}
 
 export default function JobMatchList({ matches }: { matches: JobMatch[] }) {
   if (!matches.length) return null;

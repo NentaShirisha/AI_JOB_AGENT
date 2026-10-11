@@ -1,16 +1,15 @@
 import { FormEvent, useEffect, useState } from "react";
 import JobFilters, { DEFAULT_FILTERS } from "../components/JobFilters";
-import JobMatchList, { PortalLinks, SourceNote } from "../components/JobMatchList";
+import JobMatchList, { PortalLinks } from "../components/JobMatchList";
 import PageHeader from "../components/PageHeader";
 import { ApiError } from "../services/api";
-import { getJobSearchDefaults, searchJobs, type JobSearchResults, type JobSource } from "../services/jobService";
+import { getJobSearchDefaults, searchJobs, type JobSearchResults } from "../services/jobService";
 
 export default function JobSearch() {
   const [query, setQuery] = useState("");
   const [location, setLocation] = useState("");
   const [remoteOnly, setRemoteOnly] = useState(false);
   const [filters, setFilters] = useState(DEFAULT_FILTERS);
-  const [sources, setSources] = useState<JobSource[]>([]);
   const [results, setResults] = useState<JobSearchResults | null>(null);
   const [searching, setSearching] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -18,7 +17,6 @@ export default function JobSearch() {
   useEffect(() => {
     getJobSearchDefaults()
       .then((defaults) => {
-        setSources(defaults.sources);
         setQuery((current) => current || defaults.default_query);
         setLocation((current) => current || defaults.default_location);
       })
@@ -33,7 +31,6 @@ export default function JobSearch() {
     try {
       const found = await searchJobs({ query, location, remote_only: remoteOnly, ...filters });
       setResults(found);
-      setSources(found.sources);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Job search failed.");
     } finally {
@@ -82,7 +79,6 @@ export default function JobSearch() {
         </div>
       </form>
 
-      <SourceNote sources={sources} />
       {error && <p className="notice notice-error">{error}</p>}
       {searching && (
         <p className="flex items-center gap-3 text-sm text-muted" role="status">

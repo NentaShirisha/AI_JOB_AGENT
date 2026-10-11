@@ -19,6 +19,9 @@ from .ollama_client import OllamaClient
 logger = logging.getLogger(__name__)
 
 
+UNAVAILABLE = "The AI service isn't available right now. Please try again in a few minutes."
+
+
 class CloudAIError(AIServiceError):
     pass
 
@@ -34,13 +37,14 @@ def _post_json(url: str, payload: dict[str, Any], headers: dict[str, str], provi
         with urllib.request.urlopen(request, timeout=timeout) as response:
             return json.loads(response.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
-        if exc.code in (401, 403):
-            raise CloudAIError(f"{provider} rejected the API key. Check it in .env.") from exc
+        # Details (bad key, quota) go to the server log; users get a plain message.
+        logger.warning("%s request failed with HTTP %s.", provider, exc.code)
         if exc.code == 429:
-            raise CloudAIError(f"{provider} rate limit reached. Try again in a minute.") from exc
-        raise CloudAIError(f"{provider} request failed (HTTP {exc.code}).") from exc
+            raise CloudAIError("The AI service is busy right now. Please try again in a minute.") from exc
+        raise CloudAIError(UNAVAILABLE) from exc
     except (urllib.error.URLError, TimeoutError) as exc:
-        raise CloudAIError(f"{provider} could not be reached.") from exc
+        logger.warning("%s could not be reached: %s", provider, exc)
+        raise CloudAIError(UNAVAILABLE) from exc
 
 
 class GroqClient:
@@ -75,9 +79,9 @@ class GroqClient:
         try:
             content = result["choices"][0]["message"]["content"]
         except (KeyError, IndexError, TypeError) as exc:
-            raise CloudAIError("Groq returned an empty response.") from exc
+            raise CloudAIError("The AI returned an empty answer. Please try again.") from exc
         if not content:
-            raise CloudAIError("Groq returned an empty response.")
+            raise CloudAIError("The AI returned an empty answer. Please try again.")
         return content
 
 
@@ -107,9 +111,9 @@ class GeminiClient:
             parts = result["candidates"][0]["content"]["parts"]
             content = "".join(part.get("text", "") for part in parts)
         except (KeyError, IndexError, TypeError) as exc:
-            raise CloudAIError("Gemini returned an empty response.") from exc
+            raise CloudAIError("The AI returned an empty answer. Please try again.") from exc
         if not content:
-            raise CloudAIError("Gemini returned an empty response.")
+            raise CloudAIError("The AI returned an empty answer. Please try again.")
         return content
 
 
@@ -128,7 +132,7 @@ class FallbackClient:
             except AIServiceError as exc:
                 logger.warning("AI provider %s failed: %s", getattr(client, "name", "Ollama"), exc)
                 errors.append(str(exc))
-        raise CloudAIError(" ".join(errors) or "No AI provider is configured.")
+        raise CloudAIError(errors[-1] if errors else UNAVAILABLE)
 
 
 def _build(provider: str):

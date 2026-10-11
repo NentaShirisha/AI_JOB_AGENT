@@ -37,16 +37,14 @@ class OllamaClient:
         except urllib.error.HTTPError as exc:
             if exc.code == 404:
                 raise OllamaModelNotFoundError(self.model) from exc
-            raise OllamaUnavailableError(
-                f"Ollama request failed (HTTP {exc.code}). Check Ollama logs."
-            ) from exc
+            logger.warning("Ollama request failed with HTTP %s.", exc.code)
+            raise OllamaUnavailableError() from exc
         except urllib.error.URLError as exc:
             raise OllamaUnavailableError() from exc
         except TimeoutError as exc:
-            raise OllamaUnavailableError(
-                f"Ollama request timed out after {self.timeout_seconds}s. Increase OLLAMA_TIMEOUT_SECONDS "
-                "or use a smaller model (e.g. OLLAMA_MODEL=qwen3:4b)."
-            ) from exc
+            # Admin hint stays in the log: raise OLLAMA_TIMEOUT_SECONDS or use a smaller model.
+            logger.warning("Ollama timed out after %ss (OLLAMA_TIMEOUT_SECONDS).", self.timeout_seconds)
+            raise OllamaUnavailableError("The AI took too long to respond. Please try again.") from exc
 
     def list_models(self) -> list[str]:
         request = urllib.request.Request(

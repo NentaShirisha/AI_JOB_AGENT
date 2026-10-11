@@ -137,7 +137,6 @@ export interface JobSource {
   covers: string;
   enabled: boolean;
   remote_only: boolean;
-  setting_names: string[];
 }
 
 export interface PortalLink {

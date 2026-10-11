@@ -453,7 +453,6 @@ def provider_status() -> list[dict[str, Any]]:
             "covers": provider.covers,
             "enabled": provider.enabled,
             "remote_only": provider.remote_only,
-            "setting_names": list(provider.setting_names),
         }
         for provider in PROVIDERS
     ]
@@ -510,10 +509,7 @@ def search_jobs(
             return provider.search(query, location, remote_only, max_age_days), None
         except urllib.error.HTTPError as exc:
             logger.warning("Job provider %s failed for %r: HTTP %s", provider.name, query, exc.code)
-            if exc.code in (401, 403):
-                return [], f"{provider.name} rejected the API key (not subscribed or invalid). Check it in .env."
-            if exc.code == 429:
-                return [], f"{provider.name} free quota is used up for now."
+            # Bad keys and used-up quotas are an admin problem; the log says which.
             return [], f"{provider.name} is unavailable right now."
         except Exception as exc:  # one source failing should not block the rest
             logger.warning("Job provider %s failed for %r: %s", provider.name, query, type(exc).__name__)
