@@ -1,12 +1,9 @@
 import { useEffect, useState } from "react";
+import PageHeader from "../components/PageHeader";
 import StatCard from "../components/StatCard";
 import { ApiError } from "../services/api";
 import { getAnalytics, type Analytics as AnalyticsData } from "../services/analyticsService";
-
-const labels: Record<string, string> = {
-  saved: "Saved", preparing: "Preparing", ready_for_review: "Ready for review", approved: "Approved",
-  applied: "Applied", under_review: "Under review", interview: "Interview", rejected: "Rejected", selected: "Selected",
-};
+import { STATUSES, STATUS_LABELS } from "./Applications";
 
 export default function Analytics() {
   const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
@@ -16,8 +13,61 @@ export default function Analytics() {
     getAnalytics().then(setAnalytics).catch((err) => setError(err instanceof ApiError ? err.message : "Could not load analytics."));
   }, []);
 
-  if (error) return <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>;
-  if (!analytics) return <p className="text-slate-500">Loading analytics...</p>;
+  const header = <PageHeader title="Analytics" description="How your search is going, from jobs found to offers." />;
+  if (error) return <div className="page">{header}<p className="notice notice-error">{error}</p></div>;
+  if (!analytics) return <div className="page">{header}<p className="text-sm text-muted">Loading…</p></div>;
 
-  return <div className="mx-auto max-w-6xl space-y-8"><header><h2 className="text-2xl font-semibold">Analytics</h2><p className="mt-1 text-sm text-slate-500">Candidate-scoped activity across jobs, matches, and applications.</p></header><div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"><StatCard label="Jobs discovered" value={analytics.jobs_discovered} /><StatCard label="High matches" value={analytics.high_matches} /><StatCard label="Applications" value={analytics.applications_prepared} /><StatCard label="Interviews" value={analytics.interviews} /></div><section className="grid gap-6 lg:grid-cols-2"><div className="rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900"><h3 className="font-semibold">Conversion</h3><div className="mt-4 grid grid-cols-2 gap-4"><div><p className="text-3xl font-semibold">{analytics.response_rate}%</p><p className="text-sm text-slate-500">Response rate</p></div><div><p className="text-3xl font-semibold">{analytics.interview_rate}%</p><p className="text-sm text-slate-500">Interview rate</p></div><div><p className="text-3xl font-semibold">{analytics.applications_submitted}</p><p className="text-sm text-slate-500">Submitted</p></div><div><p className="text-3xl font-semibold">{analytics.offers}</p><p className="text-sm text-slate-500">Selected</p></div></div></div><div className="rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900"><h3 className="font-semibold">Application pipeline</h3><div className="mt-4 space-y-3">{Object.entries(analytics.status_breakdown).filter(([, count]) => count > 0).map(([status, count]) => <div key={status} className="flex items-center justify-between border-b border-slate-100 pb-2 text-sm dark:border-slate-800"><span>{labels[status] || status}</span><strong>{count}</strong></div>)}{Object.values(analytics.status_breakdown).every((count) => count === 0) && <p className="text-sm text-slate-500">No applications tracked yet.</p>}</div></div></section></div>;
+  const stages = STATUSES.map((status) => [status, analytics.status_breakdown[status] ?? 0] as const);
+  const largest = Math.max(1, ...stages.map(([, count]) => count));
+  const total = stages.reduce((sum, [, count]) => sum + count, 0);
+
+  return (
+    <div className="page">
+      {header}
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard label="Jobs found" value={analytics.jobs_discovered} />
+        <StatCard label="Strong matches" value={analytics.high_matches} hint="70% fit or higher" />
+        <StatCard label="Applications" value={analytics.applications_prepared} />
+        <StatCard label="Interviews" value={analytics.interviews} />
+      </div>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
+        <section className="card-pad">
+          <h2 className="section-title">Conversion</h2>
+          <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-6">
+            {([
+              ["Response rate", `${analytics.response_rate}%`],
+              ["Interview rate", `${analytics.interview_rate}%`],
+              ["Submitted", analytics.applications_submitted],
+              ["Offers", analytics.offers],
+            ] as const).map(([label, value]) => (
+              <div key={label}>
+                <dt className="text-[13px] text-muted">{label}</dt>
+                <dd className="mt-1 font-serif text-2xl font-semibold tabular-nums">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+
+        <section className="card-pad">
+          <h2 className="section-title">Pipeline</h2>
+          {total === 0 ? (
+            <p className="mt-4 text-sm text-muted">No applications tracked yet.</p>
+          ) : (
+            <ul className="mt-5 space-y-2.5">
+              {stages.map(([status, count]) => (
+                <li key={status} className="grid grid-cols-[8.5rem_1fr_2rem] items-center gap-3 text-sm">
+                  <span className="text-muted">{STATUS_LABELS[status]}</span>
+                  <span className="h-2 rounded-sm bg-subtle">
+                    <span className="block h-2 rounded-sm bg-accent/70" style={{ width: `${(count / largest) * 100}%` }} />
+                  </span>
+                  <span className="text-right tabular-nums">{count}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
+    </div>
+  );
 }

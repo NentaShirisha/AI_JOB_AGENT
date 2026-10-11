@@ -116,8 +116,8 @@ export async function listSimilarJobs(jobId: number) {
   return Array.isArray(response) ? response : response.results;
 }
 
-export async function listRecommendations(options: { minScore: number; search: string; remoteOnly: boolean }) {
-  const params = new URLSearchParams({ min_score: String(options.minScore) });
+export async function listRecommendations(options: { minScore: number; search: string; remoteOnly: boolean; postedWithin?: PostedWithin }) {
+  const params = new URLSearchParams({ min_score: String(options.minScore), posted_within: options.postedWithin ?? "30" });
   if (options.search) params.set("search", options.search);
   if (options.remoteOnly) params.set("remote", "true");
   const response = await apiRequest<JobMatch[] | PaginatedMatches>(`/recommendations/?${params.toString()}`);

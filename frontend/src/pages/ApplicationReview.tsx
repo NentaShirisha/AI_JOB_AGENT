@@ -1,8 +1,10 @@
 import { FormEvent, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import CVEditor from "../components/CVEditor";
+import PageHeader from "../components/PageHeader";
 import { ApiError } from "../services/api";
 import { approveApplication, assistApplication, listApplications, prepareApplication, updateApplication, type Application } from "../services/applicationService";
+import { STATUS_LABELS } from "./Applications";
 
 export default function ApplicationReview({ prepare = false }: { prepare?: boolean }) {
   const { applicationId, jobId } = useParams();
@@ -30,7 +32,7 @@ export default function ApplicationReview({ prepare = false }: { prepare?: boole
     try {
       const questions = questionDraft.split("\n").map((item) => item.trim()).filter(Boolean);
       const result = await prepareApplication(Number(jobId), questions);
-      setApplication(result); setCoverLetter(result.cover_letter); setMessage("Draft prepared. Review every field before approval.");
+      setApplication(result); setCoverLetter(result.cover_letter); setMessage("Your draft is ready. Read it through and edit anything before approving.");
       navigate(`/applications/${result.id}`, { replace: true });
     } catch (err) { setError(err instanceof ApiError ? err.message : "Could not prepare application."); }
     finally { setSaving(false); }
@@ -41,7 +43,7 @@ export default function ApplicationReview({ prepare = false }: { prepare?: boole
     setSaving(true); setError(null);
     try {
       const result = await updateApplication(application.id, { cover_letter: coverLetter, notes, questions: application.questions });
-      setApplication(result); setMessage("Application draft saved.");
+      setApplication(result); setMessage("Saved.");
     } catch (err) { setError(err instanceof ApiError ? err.message : "Could not save draft."); }
     finally { setSaving(false); }
   }
@@ -49,7 +51,7 @@ export default function ApplicationReview({ prepare = false }: { prepare?: boole
   async function approve() {
     if (!application) return;
     setSaving(true); setError(null);
-    try { setApplication(await approveApplication(application.id)); setMessage("Approved for the next manual step. No application was submitted automatically."); }
+    try { setApplication(await approveApplication(application.id)); setMessage("Approved. When you are ready, open the job posting and apply there."); }
     catch (err) { setError(err instanceof ApiError ? err.message : "Could not approve application."); }
     finally { setSaving(false); }
   }
@@ -65,8 +67,108 @@ export default function ApplicationReview({ prepare = false }: { prepare?: boole
     finally { setSaving(false); }
   }
 
-  if (prepare) return <form onSubmit={generate} className="mx-auto max-w-3xl space-y-6"><header><h2 className="text-2xl font-semibold">Prepare application</h2><p className="mt-1 text-sm text-slate-500">The AI writes a cover letter, a CV tailored to this job, and answers, using only your profile and parsed resume.</p></header><label className="block text-sm"><span className="mb-1 block font-medium">Application questions</span><textarea value={questionDraft} onChange={(event) => setQuestionDraft(event.target.value)} rows={8} placeholder="One question per line" className="w-full rounded-lg border border-slate-300 px-3 py-2 dark:border-slate-700 dark:bg-slate-950" /></label>{error && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}<button disabled={saving} className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50">{saving ? "Preparing CV & cover letter..." : "Prepare CV & cover letter"}</button></form>;
+  if (prepare) {
+    return (
+      <form onSubmit={generate} className="mx-auto w-full max-w-3xl space-y-8">
+        <PageHeader
+          title="Prepare your application"
+          description="We'll write a cover letter, a CV tailored to this job, and answers to any questions, using only facts from your resume."
+        />
+        <label className="block">
+          <span className="label">Application questions <span className="font-normal text-muted">(optional)</span></span>
+          <textarea
+            value={questionDraft}
+            onChange={(event) => setQuestionDraft(event.target.value)}
+            rows={6}
+            placeholder={"One question per line, for example:\nWhy do you want to work here?\nDescribe a project you're proud of."}
+            className="input"
+          />
+          <span className="hint">Copy these from the application form if it asks any.</span>
+        </label>
+        {error && <p className="notice notice-error">{error}</p>}
+        <div className="flex items-center gap-3">
+          <button disabled={saving} className="btn btn-primary">
+            {saving ? "Writing your CV and cover letter…" : "Prepare CV & cover letter"}
+          </button>
+          {saving && <span className="spinner text-muted" />}
+        </div>
+      </form>
+    );
+  }
 
-  if (!application) return <p className="text-slate-500">{error || "Loading application..."}</p>;
-  return <div className="mx-auto max-w-4xl space-y-6"><header><div className="flex items-center justify-between gap-3"><div><h2 className="text-2xl font-semibold">Review application</h2><p className="mt-1 text-sm text-slate-500">{application.job_title} at {application.company} · <span className="capitalize">{application.status.replace(/_/g, " ")}</span></p></div><Link to="/applications" className="text-sm text-brand-700">All applications</Link></div></header>{message && <p className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-700">{message}</p>}{error && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}<section className="rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900"><h3 className="font-semibold">Cover letter</h3><textarea value={coverLetter} onChange={(event) => setCoverLetter(event.target.value)} rows={12} className="mt-3 w-full rounded-lg border border-slate-300 px-3 py-2 dark:border-slate-700 dark:bg-slate-950" /></section><CVEditor application={application} onChange={setApplication} /><section className="space-y-4"><h3 className="font-semibold">Application answers</h3>{application.questions.map((question, index) => <div key={question.id} className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"><p className="font-medium">{question.question}</p><p className="mt-3 text-xs uppercase tracking-wide text-slate-500">Generated answer</p><p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{question.generated_answer}</p><textarea value={question.candidate_answer || question.generated_answer} onChange={(event) => { const questions = [...application.questions]; questions[index] = { ...question, candidate_answer: event.target.value }; setApplication({ ...application, questions }); }} rows={5} className="mt-3 w-full rounded-lg border border-slate-300 px-3 py-2 dark:border-slate-700 dark:bg-slate-950" /></div>)}</section><section className="rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900"><h3 className="font-semibold">Preparation notes</h3><ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-slate-600 dark:text-slate-300">{(application.preparation_data.resume_suggestions || []).map((item) => <li key={item}>{item}</li>)}{(application.preparation_data.skills_to_highlight || []).map((item) => <li key={item}>Highlight: {item}</li>)}</ul></section><div className="flex flex-wrap gap-3"><button type="button" onClick={save} disabled={saving} className="rounded-lg border border-brand-600 px-4 py-2 text-sm font-medium text-brand-700 disabled:opacity-50">Save edits</button>{application.status === "ready_for_review" && <button type="button" onClick={approve} disabled={saving} className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50">Approve & continue</button>}{application.status === "approved" && <button type="button" onClick={openListing} disabled={saving} className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50">Open listing for manual submission</button>}</div></div>;
+  if (!application) {
+    return <p className="text-sm text-muted">{error || "Loading application…"}</p>;
+  }
+
+  const tips = [
+    ...(application.preparation_data.resume_suggestions || []),
+    ...(application.preparation_data.skills_to_highlight || []).map((item) => `Highlight ${item}`),
+  ];
+
+  return (
+    <div className="mx-auto w-full max-w-4xl space-y-8">
+      <div>
+        <Link to="/applications" className="text-sm text-muted hover:text-ink">← Applications</Link>
+        <div className="mt-3">
+          <PageHeader
+            title={application.job_title}
+            description={<>{application.company} · <span className="text-ink">{STATUS_LABELS[application.status] ?? application.status}</span></>}
+            actions={
+              <>
+                <button type="button" onClick={save} disabled={saving} className="btn btn-secondary">Save edits</button>
+                {application.status === "ready_for_review" && (
+                  <button type="button" onClick={approve} disabled={saving} className="btn btn-primary">Approve</button>
+                )}
+                {application.status === "approved" && (
+                  <button type="button" onClick={openListing} disabled={saving} className="btn btn-primary">Open job posting ↗</button>
+                )}
+              </>
+            }
+          />
+        </div>
+      </div>
+
+      {message && <p className="notice notice-success">{message}</p>}
+      {error && <p className="notice notice-error">{error}</p>}
+
+      <section className="card-pad">
+        <h2 className="section-title">Cover letter</h2>
+        <textarea value={coverLetter} onChange={(event) => setCoverLetter(event.target.value)} rows={14} className="input mt-3 leading-relaxed" />
+      </section>
+
+      <CVEditor application={application} onChange={setApplication} />
+
+      {application.questions.length > 0 && (
+        <section className="space-y-3">
+          <h2 className="section-title">Answers</h2>
+          {application.questions.map((question, index) => (
+            <div key={question.id} className="card-pad">
+              <p className="text-sm font-medium">{question.question}</p>
+              <textarea
+                value={question.candidate_answer || question.generated_answer}
+                onChange={(event) => {
+                  const questions = [...application.questions];
+                  questions[index] = { ...question, candidate_answer: event.target.value };
+                  setApplication({ ...application, questions });
+                }}
+                rows={5}
+                className="input mt-3"
+              />
+            </div>
+          ))}
+        </section>
+      )}
+
+      {tips.length > 0 && (
+        <section className="card-pad">
+          <h2 className="section-title">Tips for this application</h2>
+          <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm text-muted">
+            {tips.map((item) => <li key={item}>{item}</li>)}
+          </ul>
+        </section>
+      )}
+
+      <p className="text-xs text-faint">Nothing is sent to employers automatically. You submit on the job site yourself.</p>
+    </div>
+  );
 }

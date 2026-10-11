@@ -10,7 +10,7 @@ const postedOptions: [PostedWithin, string][] = [
   ["any", "Any time"],
 ];
 
-const selectClass = "w-full rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950";
+const selectClass = "input";
 
 export default function JobFilters({
   value,
@@ -23,8 +23,8 @@ export default function JobFilters({
 }) {
   return (
     <>
-      <label className="block text-sm">
-        <span className="mb-1 block font-medium">Date posted</span>
+      <label className="block">
+        <span className="label">Date posted</span>
         <select
           value={value.posted_within}
           disabled={disabled}
@@ -36,8 +36,8 @@ export default function JobFilters({
           ))}
         </select>
       </label>
-      <label className="block text-sm">
-        <span className="mb-1 block font-medium">Sort by</span>
+      <label className="block">
+        <span className="label">Sort by</span>
         <select
           value={value.sort}
           disabled={disabled}

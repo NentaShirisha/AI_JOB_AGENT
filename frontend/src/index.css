@@ -2,6 +2,142 @@
 @tailwind components;
 @tailwind utilities;
 
-body {
-  @apply bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100;
+/* Palette: warm paper, ink text, one muted green accent. RGB triplets for Tailwind alpha. */
+:root {
+  --paper: 247 246 243;
+  --surface: 255 255 255;
+  --subtle: 241 240 236;
+  --line: 228 226 220;
+  --line-strong: 206 203 195;
+  --ink: 28 27 25;
+  --muted: 107 105 99;
+  --faint: 150 147 140;
+  --accent: 37 99 78;
+  --accent-hover: 28 79 62;
+  --accent-soft: 233 242 237;
+  --on-accent: 255 255 255;
+  --warn: 150 92 10;
+  --warn-soft: 253 245 228;
+  --danger: 180 35 35;
+  --danger-soft: 252 236 235;
+  color-scheme: light;
+}
+
+.dark {
+  --paper: 21 21 20;
+  --surface: 29 29 27;
+  --subtle: 37 37 34;
+  --line: 47 46 43;
+  --line-strong: 66 65 61;
+  --ink: 235 234 229;
+  --muted: 161 159 152;
+  --faint: 116 114 108;
+  --accent: 120 184 158;
+  --accent-hover: 144 199 176;
+  --accent-soft: 31 48 41;
+  --on-accent: 21 21 20;
+  --warn: 230 178 96;
+  --warn-soft: 48 39 22;
+  --danger: 244 120 115;
+  --danger-soft: 55 29 28;
+  color-scheme: dark;
+}
+
+@layer base {
+  body {
+    @apply bg-paper font-sans text-[15px] leading-relaxed text-ink antialiased;
+  }
+  ::selection {
+    @apply bg-accent/20;
+  }
+  :focus-visible {
+    @apply outline-none ring-2 ring-accent/40 ring-offset-1 ring-offset-paper;
+  }
+}
+
+@layer components {
+  .page {
+    @apply mx-auto w-full max-w-5xl space-y-8;
+  }
+  .page-title {
+    @apply font-serif text-[28px] font-semibold leading-tight tracking-tight text-ink;
+  }
+  .page-lead {
+    @apply mt-1.5 max-w-2xl text-sm text-muted;
+  }
+  .section-title {
+    @apply text-base font-semibold text-ink;
+  }
+
+  .card {
+    @apply rounded border border-line bg-surface;
+  }
+  .card-pad {
+    @apply rounded border border-line bg-surface p-5 sm:p-6;
+  }
+
+  .btn {
+    @apply inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded px-3.5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-sm {
+    @apply h-8 px-3 text-[13px];
+  }
+  .btn-primary {
+    @apply bg-accent text-on-accent hover:bg-accent-hover;
+  }
+  .btn-secondary {
+    @apply border border-line-strong bg-surface text-ink hover:bg-subtle;
+  }
+  .btn-ghost {
+    @apply text-muted hover:bg-subtle hover:text-ink;
+  }
+
+  .label {
+    @apply mb-1.5 block text-[13px] font-medium text-ink;
+  }
+  .hint {
+    @apply mt-1 block text-xs text-muted;
+  }
+  .input {
+    @apply block w-full rounded border border-line-strong bg-surface px-3 py-2 text-sm text-ink placeholder:text-faint focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/15 disabled:opacity-60;
+  }
+  .checkbox {
+    @apply h-4 w-4 rounded-sm border-line-strong accent-[rgb(var(--accent))];
+  }
+
+  .tag {
+    @apply inline-flex items-center rounded-sm border border-line px-1.5 py-px text-xs text-muted;
+  }
+  .tag-good {
+    @apply border-accent/25 bg-accent-soft text-accent;
+  }
+  .tag-warn {
+    @apply border-warn/25 bg-warn-soft text-warn;
+  }
+
+  .notice {
+    @apply rounded border px-3.5 py-2.5 text-sm;
+  }
+  .notice-success {
+    @apply border-accent/25 bg-accent-soft text-accent;
+  }
+  .notice-error {
+    @apply border-danger/25 bg-danger-soft text-danger;
+  }
+  .notice-warn {
+    @apply border-warn/25 bg-warn-soft text-warn;
+  }
+
+  .link {
+    @apply font-medium text-accent underline-offset-2 hover:underline;
+  }
+  .divider {
+    @apply border-t border-line;
+  }
+  .empty {
+    @apply rounded border border-dashed border-line-strong px-6 py-10 text-center text-sm text-muted;
+  }
+  .spinner {
+    @apply inline-block h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent;
+  }
 }

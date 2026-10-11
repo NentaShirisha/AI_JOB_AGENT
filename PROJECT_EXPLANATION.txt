@@ -75,6 +75,11 @@ FRONTEND
   - Vite 5                  Dev server and build tool; proxies /api to Django.
   - Tailwind CSS 3          Styling, including dark mode.
   - React Router 6          Page navigation and protected (logged-in) routes.
+  - Design system           Colours are CSS variables (light + dark theme)
+                            mapped into Tailwind; shared classes for buttons,
+                            inputs, cards and notices; IBM Plex Sans for text,
+                            Source Serif 4 for headings. Every page is
+                            responsive and checked at phone width.
 
 JOB DATA SOURCES (live APIs)
   - JSearch (RapidAPI)  Google-for-Jobs data: LinkedIn, Indeed, Glassdoor,
@@ -367,7 +372,7 @@ Semantic similarity explained simply:
 11. TESTING AND HOW TO RUN
 -------------------------------------------------------------------------------
 
-Automated tests: 63 backend tests (Django test runner) covering auth,
+Automated tests: 64 backend tests (Django test runner) covering auth,
 profile, resume upload, parsing helpers, job search providers (mocked API
 responses), date filters, relevance filter, ranking, matching,
 recommendations, applications, tracking, analytics.

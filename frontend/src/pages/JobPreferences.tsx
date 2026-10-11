@@ -1,4 +1,5 @@
 import { FormEvent, useEffect, useState } from "react";
+import PageHeader from "../components/PageHeader";
 import { ApiError } from "../services/api";
 import { getJobPreferences, updateJobPreferences, type JobPreference } from "../services/jobService";
 
@@ -13,6 +14,13 @@ const emptyPreferences: Omit<JobPreference, "id" | "created_at" | "updated_at"> 
   preferred_skills: [],
   excluded_companies: [],
 };
+
+const PREF_LABELS = {
+  minimum_salary: "Minimum salary",
+  maximum_salary: "Maximum salary",
+  minimum_experience: "Minimum experience (years)",
+  maximum_experience: "Maximum experience (years)",
+} as const;
 
 function listValue(values: string[]) {
   return values.join(", ");
@@ -52,19 +60,19 @@ export default function JobPreferences() {
     }
   }
 
-  if (loading) return <p className="text-slate-500">Loading preferences...</p>;
-  if (!preferences) return <p className="text-red-600">{error || "Preferences unavailable."}</p>;
+  if (loading) return <p className="text-sm text-muted">Loading preferences...</p>;
+  if (!preferences) return <p className="notice notice-error">{error || "Preferences unavailable."}</p>;
 
   const form = { ...emptyPreferences, ...preferences };
   return (
-    <form onSubmit={save} className="mx-auto max-w-4xl space-y-8">
-      <header>
-        <h2 className="text-2xl font-semibold">Job preferences</h2>
-        <p className="mt-1 text-sm text-slate-500">Set the signals used later for job matching and recommendations.</p>
-      </header>
-      {message && <p className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-700">{message}</p>}
-      {error && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
-      <section className="grid gap-4 rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900 sm:grid-cols-2">
+    <form onSubmit={save} className="page max-w-4xl">
+      <PageHeader
+        title="Preferences"
+        description="What you're looking for. These shape your match scores and recommendations."
+      />
+      {message && <p className="notice notice-success">{message}</p>}
+      {error && <p className="notice notice-error">{error}</p>}
+      <section className="grid gap-4 card-pad sm:grid-cols-2">
         {([
           ["preferred_roles", "Preferred roles", listValue(form.preferred_roles)],
           ["preferred_locations", "Preferred locations", listValue(form.preferred_locations)],
@@ -72,19 +80,19 @@ export default function JobPreferences() {
           ["excluded_companies", "Excluded companies", listValue(form.excluded_companies)],
         ] as const).map(([key, label, value]) => (
           <label key={key} className="block text-sm">
-            <span className="mb-1 block font-medium">{label}</span>
+            <span className="label">{label}</span>
             <input
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 dark:border-slate-700 dark:bg-slate-950"
+              className="input"
               value={value}
               placeholder="Separate items with commas"
               onChange={(event) => setPreferences({ ...form, [key]: parseList(event.target.value) })}
             />
           </label>
         ))}
-        <label className="block text-sm">
-          <span className="mb-1 block font-medium">Work arrangement</span>
+        <label className="block">
+          <span className="label">Work arrangement</span>
           <select
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 dark:border-slate-700 dark:bg-slate-950"
+            className="input"
             value={form.remote_preference}
             onChange={(event) => setPreferences({ ...form, remote_preference: event.target.value as JobPreference["remote_preference"] })}
           >
@@ -97,12 +105,12 @@ export default function JobPreferences() {
         <div className="grid grid-cols-2 gap-3">
           {(["minimum_salary", "maximum_salary", "minimum_experience", "maximum_experience"] as const).map((key) => (
             <label key={key} className="block text-sm">
-              <span className="mb-1 block font-medium">{key.replace(/_/g, " ")}</span>
+              <span className="label">{PREF_LABELS[key]}</span>
               <input
                 type="number"
                 min="0"
                 step="0.1"
-                className="w-full rounded-lg border border-slate-300 px-3 py-2 dark:border-slate-700 dark:bg-slate-950"
+                className="input"
                 value={form[key] ?? ""}
                 onChange={(event) => setPreferences({ ...form, [key]: event.target.value || null })}
               />
@@ -110,7 +118,7 @@ export default function JobPreferences() {
           ))}
         </div>
       </section>
-      <button type="submit" disabled={saving} className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50">
+      <button type="submit" disabled={saving} className="btn btn-primary">
         {saving ? "Saving..." : "Save preferences"}
       </button>
     </form>

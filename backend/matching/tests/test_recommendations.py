@@ -76,3 +76,24 @@ class RecommendationApiTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["count"], 0)
+
+    def test_old_public_listings_are_hidden_by_default(self):
+        from datetime import timedelta
+
+        from django.utils import timezone
+
+        candidate = Candidate.objects.get(user__username="recommendation-user")
+        for title, days in (("Fresh Python role", 2), ("Stale Python role", 900)):
+            job = Job.objects.create(
+                title=title, company="Feed Co", description="Python", url=f"https://feed.example/{days}",
+                posted_at=timezone.now() - timedelta(days=days),
+            )
+            JobMatch.objects.create(
+                candidate=candidate, job=job, skill_score=90, experience_score=90, location_score=90,
+                salary_score=90, semantic_score=90, overall_score=88, explanation="x",
+            )
+        titles = [item["job_title"] for item in self.client.get("/api/recommendations/").data["results"]]
+        self.assertIn("Fresh Python role", titles)
+        self.assertNotIn("Stale Python role", titles)
+        everything = self.client.get("/api/recommendations/?posted_within=any").data["results"]
+        self.assertIn("Stale Python role", [item["job_title"] for item in everything])

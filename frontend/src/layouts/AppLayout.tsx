@@ -2,89 +2,85 @@ import { NavLink, Outlet } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
 import { useTheme } from "../hooks/useTheme";
 
-const navItems = [
-  { to: "/dashboard", label: "Dashboard" },
-  { to: "/find-jobs", label: "Find jobs" },
-  { to: "/profile", label: "Profile" },
-  { to: "/resume", label: "Resume" },
-  { to: "/preferences", label: "Preferences" },
-  { to: "/jobs", label: "Saved jobs" },
-  { to: "/recommendations", label: "Recommended" },
-  { to: "/applications", label: "Applications" },
-  { to: "/analytics", label: "Analytics" },
-  { to: "/settings", label: "Settings", disabled: true },
+const navGroups = [
+  {
+    label: "Find work",
+    items: [
+      { to: "/dashboard", label: "Overview" },
+      { to: "/find-jobs", label: "Find jobs" },
+      { to: "/resume", label: "Resume" },
+    ],
+  },
+  {
+    label: "Track",
+    items: [
+      { to: "/recommendations", label: "Recommended" },
+      { to: "/jobs", label: "Saved jobs" },
+      { to: "/applications", label: "Applications" },
+      { to: "/analytics", label: "Analytics" },
+    ],
+  },
+  {
+    label: "Account",
+    items: [
+      { to: "/profile", label: "Profile" },
+      { to: "/preferences", label: "Preferences" },
+    ],
+  },
 ];
+
+const linkClass = ({ isActive }: { isActive: boolean }) =>
+  [
+    "block rounded px-2.5 py-1.5 text-sm transition-colors",
+    isActive ? "bg-subtle font-medium text-ink" : "text-muted hover:bg-subtle hover:text-ink",
+  ].join(" ");
 
 export default function AppLayout() {
   const { user, logout } = useAuth();
   const { theme, toggleTheme } = useTheme();
+  const name = [user?.first_name, user?.last_name].filter(Boolean).join(" ") || user?.username;
 
   return (
     <div className="min-h-screen lg:flex">
-      <aside className="border-b border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 lg:w-64 lg:border-b-0 lg:border-r">
-        <div className="border-b border-slate-200 px-5 py-4 dark:border-slate-800">
-          <p className="text-xs font-semibold uppercase tracking-wider text-brand-600">
-            Job Agent
-          </p>
-          <h1 className="text-lg font-semibold">AI Application Assistant</h1>
-          <p className="mt-1 truncate text-sm text-slate-500">{user?.email}</p>
+      <aside className="border-b border-line bg-surface lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-60 lg:shrink-0 lg:flex-col lg:border-b-0 lg:border-r">
+        <div className="flex items-center justify-between px-5 py-4 lg:block lg:py-6">
+          <p className="font-serif text-xl font-semibold tracking-tight">Jobagent</p>
+          <p className="hidden text-xs text-muted lg:mt-0.5 lg:block">Find work that fits your resume</p>
+          <button type="button" onClick={logout} className="btn btn-ghost btn-sm lg:hidden">
+            Sign out
+          </button>
         </div>
-        <nav className="flex gap-1 overflow-x-auto p-3 lg:flex-col">
-          {navItems.map((item) =>
-            item.disabled ? (
-              <span
-                key={item.to}
-                className="cursor-not-allowed rounded-lg px-3 py-2 text-sm text-slate-400"
-                title="Coming in a later phase"
-              >
-                {item.label}
-              </span>
-            ) : (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                className={({ isActive }) =>
-                  [
-                    "rounded-lg px-3 py-2 text-sm font-medium transition",
-                    isActive
-                      ? "bg-brand-50 text-brand-700 dark:bg-brand-700/20 dark:text-brand-100"
-                      : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800",
-                  ].join(" ")
-                }
-              >
-                {item.label}
-              </NavLink>
-            ),
-          )}
-        </nav>
-      </aside>
 
-      <div className="flex min-h-screen flex-1 flex-col">
-        <header className="flex items-center justify-between border-b border-slate-200 bg-white px-6 py-4 dark:border-slate-800 dark:bg-slate-900">
-          <p className="text-sm text-slate-500">
-            AI job agent · Live jobs from LinkedIn, Indeed, Naukri & more
-          </p>
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={toggleTheme}
-              className="rounded-lg border border-slate-200 px-3 py-1.5 text-sm dark:border-slate-700"
-            >
-              {theme === "dark" ? "Light mode" : "Dark mode"}
+        <nav className="flex gap-1 overflow-x-auto px-3 pb-3 lg:flex-1 lg:flex-col lg:gap-6 lg:overflow-visible lg:pb-0">
+          {navGroups.map((group) => (
+            <div key={group.label} className="flex gap-1 lg:block lg:space-y-0.5">
+              <p className="hidden px-2.5 pb-1 text-xs font-medium text-faint lg:block">{group.label}</p>
+              {group.items.map((item) => (
+                <NavLink key={item.to} to={item.to} className={linkClass}>
+                  <span className="whitespace-nowrap">{item.label}</span>
+                </NavLink>
+              ))}
+            </div>
+          ))}
+        </nav>
+
+        <div className="hidden border-t border-line px-5 py-4 lg:block">
+          <p className="truncate text-sm font-medium">{name}</p>
+          <p className="truncate text-xs text-muted">{user?.email}</p>
+          <div className="mt-3 flex gap-1">
+            <button type="button" onClick={toggleTheme} className="btn btn-ghost btn-sm -ml-2">
+              {theme === "dark" ? "Light theme" : "Dark theme"}
             </button>
-            <button
-              type="button"
-              onClick={logout}
-              className="rounded-lg bg-slate-900 px-3 py-1.5 text-sm text-white dark:bg-slate-100 dark:text-slate-900"
-            >
-              Log out
+            <button type="button" onClick={logout} className="btn btn-ghost btn-sm">
+              Sign out
             </button>
           </div>
-        </header>
-        <main className="flex-1 p-6">
-          <Outlet />
-        </main>
-      </div>
+        </div>
+      </aside>
+
+      <main className="min-w-0 flex-1 overflow-x-hidden px-4 py-8 sm:px-8 lg:px-12 lg:py-10">
+        <Outlet />
+      </main>
     </div>
   );
 }

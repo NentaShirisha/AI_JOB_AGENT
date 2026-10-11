@@ -6,8 +6,8 @@ export default function ProtectedRoute() {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center text-slate-500">
-        Loading session…
+      <div className="flex min-h-screen items-center justify-center gap-3 text-sm text-muted">
+        <span className="spinner" /> Loading your workspace…
       </div>
     );
   }

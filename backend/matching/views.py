@@ -1,6 +1,8 @@
+from datetime import timedelta
 from decimal import Decimal, InvalidOperation
 
 from django.db.models import Q
+from django.utils import timezone
 from rest_framework import generics, permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -64,6 +66,12 @@ class RecommendedJobsView(JobMatchListView):
         except InvalidOperation:
             minimum_score = Decimal("70")
         queryset = queryset.filter(overall_score__gte=minimum_score)
+
+        # Same "Date posted" choices as job search; hide stale listings by default.
+        posted_within = self.request.query_params.get("posted_within", "30")
+        if posted_within in ("1", "3", "7", "30"):
+            cutoff = timezone.now() - timedelta(days=int(posted_within))
+            queryset = queryset.filter(Q(job__posted_at__gte=cutoff) | Q(job__posted_at__isnull=True, job__created_by__isnull=False))
 
         search = self.request.query_params.get("search", "").strip()
         if search:

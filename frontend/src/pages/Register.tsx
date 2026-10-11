@@ -1,7 +1,17 @@
 import { FormEvent, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
+import AuthShell from "../components/AuthShell";
 import { ApiError } from "../services/api";
 import { useAuth } from "../hooks/useAuth";
+
+const fields = [
+  { key: "first_name", label: "First name", type: "text", required: false, wide: false, autoComplete: "given-name" },
+  { key: "last_name", label: "Last name", type: "text", required: false, wide: false, autoComplete: "family-name" },
+  { key: "username", label: "Username", type: "text", required: true, wide: true, autoComplete: "username" },
+  { key: "email", label: "Email", type: "email", required: true, wide: true, autoComplete: "email" },
+  { key: "password", label: "Password", type: "password", required: true, wide: false, autoComplete: "new-password" },
+  { key: "password_confirm", label: "Confirm password", type: "password", required: true, wide: false, autoComplete: "new-password" },
+] as const;
 
 export default function Register() {
   const { register, user } = useAuth();
@@ -44,88 +54,30 @@ export default function Register() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-100 px-4 py-10 dark:bg-slate-950">
-      <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-8 shadow-lg dark:border-slate-800 dark:bg-slate-900">
-        <h1 className="text-2xl font-semibold">Create your account</h1>
-        <p className="mt-2 text-sm text-slate-500">
-          Phase 1: authentication and candidate profile setup.
-        </p>
-        <form onSubmit={handleSubmit} className="mt-6 grid gap-4 sm:grid-cols-2">
-          <label className="block text-sm sm:col-span-2">
-            <span className="mb-1 block font-medium">Username</span>
+    <AuthShell
+      title="Create your account"
+      subtitle="It takes a minute. Your resume comes next."
+      footer={<>Already have an account? <Link to="/login" className="link">Sign in</Link></>}
+    >
+      <form onSubmit={handleSubmit} className="grid gap-4 sm:grid-cols-2">
+        {fields.map((field) => (
+          <label key={field.key} className={`block ${field.wide ? "sm:col-span-2" : ""}`}>
+            <span className="label">{field.label}</span>
             <input
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 dark:border-slate-700 dark:bg-slate-950"
-              value={form.username}
-              onChange={(e) => updateField("username", e.target.value)}
-              required
+              type={field.type}
+              className="input"
+              value={form[field.key]}
+              onChange={(e) => updateField(field.key, e.target.value)}
+              required={field.required}
+              autoComplete={field.autoComplete}
             />
           </label>
-          <label className="block text-sm sm:col-span-2">
-            <span className="mb-1 block font-medium">Email</span>
-            <input
-              type="email"
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 dark:border-slate-700 dark:bg-slate-950"
-              value={form.email}
-              onChange={(e) => updateField("email", e.target.value)}
-              required
-            />
-          </label>
-          <label className="block text-sm">
-            <span className="mb-1 block font-medium">First name</span>
-            <input
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 dark:border-slate-700 dark:bg-slate-950"
-              value={form.first_name}
-              onChange={(e) => updateField("first_name", e.target.value)}
-            />
-          </label>
-          <label className="block text-sm">
-            <span className="mb-1 block font-medium">Last name</span>
-            <input
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 dark:border-slate-700 dark:bg-slate-950"
-              value={form.last_name}
-              onChange={(e) => updateField("last_name", e.target.value)}
-            />
-          </label>
-          <label className="block text-sm">
-            <span className="mb-1 block font-medium">Password</span>
-            <input
-              type="password"
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 dark:border-slate-700 dark:bg-slate-950"
-              value={form.password}
-              onChange={(e) => updateField("password", e.target.value)}
-              required
-            />
-          </label>
-          <label className="block text-sm">
-            <span className="mb-1 block font-medium">Confirm password</span>
-            <input
-              type="password"
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 dark:border-slate-700 dark:bg-slate-950"
-              value={form.password_confirm}
-              onChange={(e) => updateField("password_confirm", e.target.value)}
-              required
-            />
-          </label>
-          {error ? (
-            <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 sm:col-span-2 dark:bg-red-950/40 dark:text-red-300">
-              {error}
-            </p>
-          ) : null}
-          <button
-            type="submit"
-            disabled={submitting}
-            className="rounded-lg bg-brand-600 py-2.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-60 sm:col-span-2"
-          >
-            {submitting ? "Creating account…" : "Create account"}
-          </button>
-        </form>
-        <p className="mt-6 text-center text-sm text-slate-500">
-          Already registered?{" "}
-          <Link to="/login" className="font-medium text-brand-600 hover:underline">
-            Sign in
-          </Link>
-        </p>
-      </div>
-    </div>
+        ))}
+        {error && <p className="notice notice-error sm:col-span-2">{error}</p>}
+        <button type="submit" disabled={submitting} className="btn btn-primary sm:col-span-2">
+          {submitting ? "Creating account…" : "Create account"}
+        </button>
+      </form>
+    </AuthShell>
   );
 }

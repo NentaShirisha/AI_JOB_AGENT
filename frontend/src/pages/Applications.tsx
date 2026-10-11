@@ -1,14 +1,32 @@
-import { useEffect, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import PageHeader from "../components/PageHeader";
 import { ApiError } from "../services/api";
 import { listApplications, updateApplication, type Application } from "../services/applicationService";
 
-const statuses = ["saved", "preparing", "ready_for_review", "approved", "applied", "under_review", "interview", "rejected", "selected"];
+export const STATUSES = ["saved", "preparing", "ready_for_review", "approved", "applied", "under_review", "interview", "rejected", "selected"];
+
+export const STATUS_LABELS: Record<string, string> = {
+  saved: "Saved",
+  preparing: "Preparing",
+  ready_for_review: "Ready for review",
+  approved: "Approved",
+  applied: "Applied",
+  under_review: "Under review",
+  interview: "Interview",
+  rejected: "Rejected",
+  selected: "Selected",
+};
+
+function shortDate(value: string) {
+  return new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short" }).format(new Date(value));
+}
 
 export default function Applications() {
   const [applications, setApplications] = useState<Application[]>([]);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
+  const [loading, setLoading] = useState(true);
   const [savingId, setSavingId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -18,6 +36,8 @@ export default function Applications() {
       setError(null);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not load applications.");
+    } finally {
+      setLoading(false);
     }
   }
 
@@ -35,13 +55,71 @@ export default function Applications() {
     }
   }
 
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    refresh();
+  }
+
   return (
-    <div className="mx-auto max-w-5xl space-y-8">
-      <header><h2 className="text-2xl font-semibold">Applications</h2><p className="mt-1 text-sm text-slate-500">Review and approve preparation drafts before any manual submission.</p></header>
-      {error && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
-      <form onSubmit={(event) => { event.preventDefault(); refresh(); }} className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-5 sm:flex-row dark:border-slate-800 dark:bg-slate-900"><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search role, company, or notes" className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950" /><select value={status} onChange={(event) => setStatus(event.target.value)} className="rounded-lg border border-slate-300 px-3 py-2 text-sm capitalize dark:border-slate-700 dark:bg-slate-950"><option value="">All statuses</option>{statuses.map((value) => <option key={value} value={value}>{value.replace(/_/g, " ")}</option>)}</select><button className="rounded-lg border border-slate-300 px-4 py-2 text-sm dark:border-slate-700">Filter</button></form>
-      {applications.length === 0 && <p className="rounded-xl border border-dashed border-slate-300 p-10 text-center text-sm text-slate-500 dark:border-slate-700">No applications match these filters.</p>}
-      <section className="space-y-3">{applications.map((application) => <article key={application.id} className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900 sm:flex-row sm:items-center sm:justify-between"><div><h3 className="font-semibold">{application.job_title}</h3><p className="text-sm text-slate-500">{application.company}</p><p className="mt-1 text-xs text-slate-400">{application.applied_at ? `Applied ${new Date(application.applied_at).toLocaleDateString()}` : `Updated ${new Date(application.updated_at).toLocaleDateString()}`}</p></div><div className="flex flex-wrap items-center gap-3"><select value={application.status} disabled={savingId === application.id} onChange={(event) => changeStatus(application, event.target.value)} className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs capitalize dark:border-slate-700 dark:bg-slate-950">{statuses.map((value) => <option key={value} value={value}>{value.replace(/_/g, " ")}</option>)}</select><Link to={`/applications/${application.id}`} className="text-sm font-medium text-brand-700">Review</Link></div></article>)}</section>
+    <div className="page">
+      <PageHeader title="Applications" description="Every job you've prepared for. Update the status as things move." />
+
+      <form onSubmit={submit} className="flex flex-col gap-2 sm:flex-row">
+        <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search by role, company or notes" className="input sm:max-w-sm" />
+        <select value={status} onChange={(event) => setStatus(event.target.value)} className="input sm:w-48">
+          <option value="">All statuses</option>
+          {STATUSES.map((value) => <option key={value} value={value}>{STATUS_LABELS[value]}</option>)}
+        </select>
+        <button className="btn btn-secondary">Search</button>
+      </form>
+
+      {error && <p className="notice notice-error">{error}</p>}
+      {loading && <p className="text-sm text-muted">Loading…</p>}
+      {!loading && applications.length === 0 && (
+        <p className="empty">No applications here yet. Prepare one from <Link to="/find-jobs" className="link">Find jobs</Link>.</p>
+      )}
+
+      {applications.length > 0 && (
+        <div className="card overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="border-b border-line bg-subtle/60 text-left text-xs text-muted">
+              <tr>
+                <th className="px-5 py-2.5 font-medium">Role</th>
+                <th className="hidden px-3 py-2.5 font-medium sm:table-cell">Updated</th>
+                <th className="px-3 py-2.5 font-medium">Status</th>
+                <th className="px-5 py-2.5" />
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {applications.map((application) => (
+                <tr key={application.id} className="hover:bg-subtle/50">
+                  <td className="px-5 py-3">
+                    <p className="font-medium">{application.job_title}</p>
+                    <p className="text-xs text-muted">{application.company}</p>
+                  </td>
+                  <td className="hidden px-3 py-3 text-muted sm:table-cell">
+                    {application.applied_at ? `Applied ${shortDate(application.applied_at)}` : shortDate(application.updated_at)}
+                  </td>
+                  <td className="px-3 py-3">
+                    <select
+                      aria-label={`Status for ${application.job_title}`}
+                      value={application.status}
+                      disabled={savingId === application.id}
+                      onChange={(event) => changeStatus(application, event.target.value)}
+                      className="input w-40 py-1.5 text-[13px]"
+                    >
+                      {STATUSES.map((value) => <option key={value} value={value}>{STATUS_LABELS[value]}</option>)}
+                    </select>
+                  </td>
+                  <td className="px-5 py-3 text-right">
+                    <Link to={`/applications/${application.id}`} className="link text-sm">Open</Link>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }
