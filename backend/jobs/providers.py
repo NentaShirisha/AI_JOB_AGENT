@@ -60,6 +60,16 @@ class Listing:
         # Feeds mix naive and aware timestamps; store everything as UTC so dates compare and save cleanly.
         if self.posted_at is not None and self.posted_at.tzinfo is None:
             self.posted_at = self.posted_at.replace(tzinfo=timezone.utc)
+        self.url = strip_tracking(self.url)
+
+
+def strip_tracking(url: str) -> str:
+    """Drop utm_* parameters; Adzuna puts our App ID in utm_source, which must not reach browsers."""
+    if not url or "utm_" not in url:
+        return url
+    parts = urllib.parse.urlsplit(url)
+    query = [(key, value) for key, value in urllib.parse.parse_qsl(parts.query, keep_blank_values=True) if not key.lower().startswith("utm_")]
+    return urllib.parse.urlunsplit(parts._replace(query=urllib.parse.urlencode(query)))
 
 
 def _fix_mojibake(text: str) -> str:

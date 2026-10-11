@@ -218,3 +218,25 @@ class DedupeTests(SimpleTestCase):
         with patch.object(providers, "PROVIDERS", [providers.Provider("T", feed, "x")]):
             listings, _ = search_jobs(["finance"])
         self.assertEqual([item.company for item in listings], ["Regeneron Pharmaceuticals, Inc.", "Amazon"])
+
+
+class TrackingStripTests(SimpleTestCase):
+    def test_app_id_is_removed_from_links(self):
+        from jobs.providers import strip_tracking
+
+        self.assertEqual(
+            strip_tracking("https://www.adzuna.in/details/123?utm_medium=api&utm_source=SECRETID&se=abc"),
+            "https://www.adzuna.in/details/123?se=abc",
+        )
+        self.assertEqual(strip_tracking("https://www.adzuna.in/details/123?utm_source=SECRETID"), "https://www.adzuna.in/details/123")
+        self.assertEqual(strip_tracking("https://jobs.example/1?ref=x"), "https://jobs.example/1?ref=x")
+
+    @override_settings(ADZUNA_APP_ID="SECRETID", ADZUNA_APP_KEY="key")
+    @patch("jobs.providers._request_json")
+    def test_adzuna_listings_never_carry_the_app_id(self, request_json):
+        request_json.return_value = {"results": [{
+            "title": "Analyst", "company": {"display_name": "C"}, "description": "d",
+            "redirect_url": "https://www.adzuna.in/details/9?utm_medium=api&utm_source=SECRETID",
+        }]}
+        [listing] = providers.search_adzuna("Analyst", "Hyderabad", False)
+        self.assertNotIn("SECRETID", listing.url)
