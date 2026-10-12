@@ -12,6 +12,8 @@ export class ApiError extends Error {
   }
 }
 
+const FRIENDLY_ERROR = "Something went wrong on our side. Please refresh the page or try again in a moment.";
+
 function getAccessToken(): string | null {
   return localStorage.getItem("access_token");
 }
@@ -58,10 +60,16 @@ export async function apiRequest<T>(
     }
   }
 
-  const response = await fetch(`${API_BASE}${path}`, {
-    ...options,
-    headers,
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE}${path}`, {
+      ...options,
+      headers,
+    });
+  } catch {
+    // Offline, or the server is still starting up.
+    throw new ApiError("We couldn't reach the server. Check your connection and try again in a moment.", 0);
+  }
 
   // Expired sign-in: renew it quietly and repeat the request once.
   if (response.status === 401 && auth && !retried && (await refreshSession())) {
@@ -74,7 +82,8 @@ export async function apiRequest<T>(
     try {
       data = JSON.parse(text);
     } catch {
-      data = { detail: text };
+      // Not JSON (e.g. an HTML error page while the server is updating): never show it raw.
+      data = { detail: FRIENDLY_ERROR };
     }
   }
 
