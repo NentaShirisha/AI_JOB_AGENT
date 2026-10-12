@@ -84,6 +84,10 @@ ASGI_APPLICATION = "config.asgi.application"
 
 DATABASE_URL = os.getenv("DATABASE_URL", f"sqlite:///{BASE_DIR / 'db.sqlite3'}")
 
+if not DEBUG and DATABASE_URL.startswith("sqlite"):
+    # Hosts like Render wipe local disk on restart; SQLite there silently loses every account.
+    raise RuntimeError("Production needs DATABASE_URL pointing to PostgreSQL (e.g. Neon), not SQLite.")
+
 if DATABASE_URL.startswith("sqlite"):
     DATABASES = {
         "default": {
