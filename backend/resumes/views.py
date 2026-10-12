@@ -1,6 +1,7 @@
 import logging
 
 from django.db import transaction
+from django.utils import timezone
 from django.http import FileResponse, Http404
 from rest_framework import generics, permissions, status
 from rest_framework.response import Response
@@ -10,8 +11,10 @@ from ai.exceptions import AIServiceError
 from ai.resume_parser import ResumeParser
 from candidates.models import Candidate
 from jobs.discovery_serializers import JobSearchFiltersSerializer
+from jobs.providers import provider_status
 from jobs.resume_jobs import ResumeJobSearchError, find_jobs_for_resume
 from matching.exceptions import SemanticModelUnavailable
+from matching.models import JobMatch
 from matching.serializers import JobMatchSerializer
 
 from .extraction import extract_resume_text
@@ -234,10 +237,43 @@ class ResumeProfileUpdateView(APIView):
         return Response(ResumeDetailSerializer(resume).data)
 
 
+def _saved_search_response(resume) -> dict:
+    """Rebuild the response for the resume's last search from the stored match ids."""
+    saved = resume.last_job_search or {}
+    ids = saved.get("match_ids") or []
+    by_id = {
+        match.id: match
+        for match in JobMatch.objects.filter(id__in=ids, candidate=resume.candidate).select_related("job")
+    }
+    matches = [by_id[match_id] for match_id in ids if match_id in by_id]
+    return {
+        "resume_id": resume.id,
+        "search_terms": saved.get("search_terms", []),
+        "skills": saved.get("skills", []),
+        "searched_count": saved.get("searched_count", 0),
+        "providers": saved.get("providers", []),
+        "warnings": [],
+        "location": saved.get("location", ""),
+        "portal_links": saved.get("portal_links", []),
+        "sources": provider_status(),
+        "filters": saved.get("filters", {}),
+        "searched_at": saved.get("searched_at"),
+        "matches": JobMatchSerializer(matches, many=True).data,
+    }
+
+
 class ResumeJobsView(APIView):
-    """Search public job feeds for listings similar to a parsed resume."""
+    """POST searches live job sources for a resume; GET returns that resume's last search."""
 
     permission_classes = [permissions.IsAuthenticated, IsResumeOwner]
+
+    def get(self, request, pk):
+        resume = Resume.objects.select_related("candidate").filter(pk=pk, candidate__user=request.user).first()
+        if resume is None:
+            return Response({"detail": "Resume not found."}, status=status.HTTP_404_NOT_FOUND)
+        if not resume.last_job_search:
+            return Response(status=status.HTTP_204_NO_CONTENT)
+        return Response(_saved_search_response(resume))
 
     def post(self, request, pk):
         resume = Resume.objects.select_related("candidate").filter(
@@ -266,17 +302,16 @@ class ResumeJobsView(APIView):
         except ResumeJobSearchError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_502_BAD_GATEWAY)
 
-        return Response(
-            {
-                "resume_id": resume.id,
-                "search_terms": result["search_terms"],
-                "skills": result["skills"],
-                "searched_count": result["searched_count"],
-                "providers": result["providers"],
-                "warnings": [],  # failing sources are skipped quietly (and logged)
-                "location": result["location"],
-                "portal_links": result["portal_links"],
-                "sources": result["sources"],
-                "matches": JobMatchSerializer(result["matches"], many=True).data,
-            }
-        )
+        resume.last_job_search = {
+            "search_terms": result["search_terms"],
+            "skills": result["skills"],
+            "searched_count": result["searched_count"],
+            "providers": result["providers"],
+            "location": result["location"],
+            "portal_links": result["portal_links"],
+            "filters": {key: filters.validated_data[key] for key in ("posted_within", "sort")},
+            "searched_at": timezone.now().isoformat(),
+            "match_ids": [match.id for match in result["matches"]],
+        }
+        resume.save(update_fields=["last_job_search", "updated_at"])
+        return Response(_saved_search_response(resume))

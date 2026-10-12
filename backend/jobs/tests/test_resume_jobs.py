@@ -72,3 +72,24 @@ class ResumeJobsEndpointTests(APITestCase):
         self.assertEqual(titles[0], "Python Django Developer")
         self.assertIn("Python", response.data["matches"][0]["matched_skills"])
         self.assertEqual(JobMatch.objects.filter(candidate__user=self.user).count(), 2)
+
+    @patch("jobs.resume_jobs.search_jobs")
+    def test_last_search_is_saved_and_returned_later(self, search):
+        search.return_value = (
+            [Listing("Python Django Developer", "Good Co", "Django APIs in Python.", "Remote", "https://example.com/saved", "Test")],
+            [],
+        )
+        self.assertEqual(self.client.get(f"/api/resumes/{self.resume.id}/jobs/").status_code, 204)
+        posted = self.client.post(f"/api/resumes/{self.resume.id}/jobs/", {"posted_within": "7"}, format="json")
+        self.assertEqual(posted.status_code, 200)
+
+        later = self.client.get(f"/api/resumes/{self.resume.id}/jobs/")
+        self.assertEqual(later.status_code, 200)
+        self.assertEqual([m["job_title"] for m in later.data["matches"]], ["Python Django Developer"])
+        self.assertEqual(later.data["filters"]["posted_within"], "7")
+        self.assertTrue(later.data["searched_at"])
+        self.assertEqual(search.call_count, 1)  # coming back does not search again
+
+        other = get_user_model().objects.create_user("other", "other@example.com", "pass12345!")
+        self.client.force_authenticate(other)
+        self.assertEqual(self.client.get(f"/api/resumes/{self.resume.id}/jobs/").status_code, 404)

@@ -42,6 +42,13 @@ export interface ResumeJobResults {
   location: string;
   portal_links: PortalLink[];
   sources: JobSource[];
+  filters?: Partial<JobSearchFilters>;
+  searched_at?: string | null;
+}
+
+/** The resume's most recent job search, or null if it has never been searched. */
+export async function getSavedJobsForResume(id: number) {
+  return (await apiRequest<ResumeJobResults | null>(`/resumes/${id}/jobs/`)) ?? null;
 }
 
 export async function findJobsForResume(id: number, filters: JobSearchFilters) {

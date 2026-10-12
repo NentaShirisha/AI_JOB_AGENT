@@ -29,6 +29,8 @@ class Resume(models.Model):
         default=ParseStatus.NOT_STARTED,
     )
     parse_error = models.TextField(blank=True)
+    # Latest "jobs that fit this resume" search, so results survive leaving the page.
+    last_job_search = models.JSONField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

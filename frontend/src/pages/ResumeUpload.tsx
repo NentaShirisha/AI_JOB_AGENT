@@ -5,6 +5,7 @@ import PageHeader from "../components/PageHeader";
 import { ApiError } from "../services/api";
 import {
   findJobsForResume,
+  getSavedJobsForResume,
   listResumes,
   parseResume,
   uploadResume,
@@ -26,6 +27,18 @@ const statusText: Record<Resume["parse_status"], string> = {
   parsed: "Ready",
   failed: "Could not read",
 };
+
+function timeAgo(value?: string | null) {
+  if (!value) return "";
+  const minutes = Math.round((Date.now() - new Date(value).getTime()) / 60_000);
+  if (Number.isNaN(minutes)) return "";
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours} h ago`;
+  const days = Math.round(hours / 24);
+  return days === 1 ? "yesterday" : `${days} days ago`;
+}
 
 function formatDate(value: string) {
   return new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(new Date(value));
@@ -67,15 +80,37 @@ function Progress({ step }: { step: Step }) {
   );
 }
 
-function JobResults({ results }: { results: ResumeJobResults }) {
+function JobResults({
+  results,
+  resumeName,
+  onSearchAgain,
+  busy,
+}: {
+  results: ResumeJobResults;
+  resumeName?: string;
+  onSearchAgain?: () => void;
+  busy: boolean;
+}) {
   return (
     <section className="space-y-4">
-      <div>
-        <h2 className="section-title">Jobs that fit your resume</h2>
-        <p className="mt-1 text-sm text-muted">
-          Searched for {results.search_terms.join(", ")}
-          {results.location ? ` near ${results.location}` : ""}. Best {results.matches.length} of {results.searched_count} openings.
-        </p>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <h2 className="section-title">Jobs that fit your resume</h2>
+          <p className="mt-1 text-sm text-muted">
+            Searched for {results.search_terms.join(", ")}
+            {results.location ? ` near ${results.location}` : ""}. Best {results.matches.length} of {results.searched_count} openings.
+          </p>
+          {(results.searched_at || resumeName) && (
+            <p className="mt-0.5 text-xs text-faint">
+              {[resumeName, results.searched_at && `searched ${timeAgo(results.searched_at)}`].filter(Boolean).join(" · ")}
+            </p>
+          )}
+        </div>
+        {onSearchAgain && (
+          <button type="button" onClick={onSearchAgain} disabled={busy} className="btn btn-secondary btn-sm shrink-0">
+            Search again
+          </button>
+        )}
       </div>
       {results.skills.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
@@ -103,12 +138,15 @@ export default function ResumeUpload() {
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [results, setResults] = useState<ResumeJobResults | null>(null);
+  const [resultsResume, setResultsResume] = useState<Resume | null>(null);
   const [filters, setFilters] = useState(DEFAULT_FILTERS);
   const busy = step !== "idle";
 
   async function refresh() {
     try {
-      setResumes(await listResumes());
+      const items = await listResumes();
+      setResumes(items);
+      return items;
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not load resumes.");
     } finally {
@@ -117,7 +155,15 @@ export default function ResumeUpload() {
   }
 
   useEffect(() => {
-    refresh();
+    refresh().then(async (items) => {
+      const latest = items?.find((item) => item.parse_status === "parsed");
+      if (!latest) return;
+      const saved = await getSavedJobsForResume(latest.id).catch(() => null);
+      if (!saved) return;
+      setResults((current) => current ?? saved);
+      setResultsResume((current) => current ?? latest);
+      setFilters((current) => ({ ...current, ...saved.filters }));
+    });
   }, []);
 
   function chooseFile(event: ChangeEvent<HTMLInputElement>) {
@@ -134,6 +180,7 @@ export default function ResumeUpload() {
     setStep("searching");
     const found = await findJobsForResume(resume.id, filters);
     setResults(found);
+    setResultsResume(resume);
     setMessage(`Found ${found.matches.length} jobs that fit ${resume.original_filename}.`);
   }
 
@@ -218,7 +265,14 @@ export default function ResumeUpload() {
       {message && <p className="notice notice-success">{message}</p>}
       {error && <p className="notice notice-error">{error}</p>}
 
-      {results && <JobResults results={results} />}
+      {results && (
+        <JobResults
+          results={results}
+          resumeName={resultsResume?.original_filename}
+          busy={busy}
+          onSearchAgain={resultsResume ? () => run(() => searchJobs(resultsResume), "Job search failed.") : undefined}
+        />
+      )}
 
       <section className="space-y-3">
         <h2 className="section-title">Your resumes</h2>
