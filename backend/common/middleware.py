@@ -1,3 +1,4 @@
+from django.db import connection
 from django.http import JsonResponse
 
 
@@ -13,5 +14,6 @@ class HealthCheckMiddleware:
 
     def __call__(self, request):
         if request.path == "/api/health/":
-            return JsonResponse({"status": "ok"})
+            # "sqlite" in production means data is on a disk the host wipes on restart.
+            return JsonResponse({"status": "ok", "database": connection.vendor})
         return self.get_response(request)
