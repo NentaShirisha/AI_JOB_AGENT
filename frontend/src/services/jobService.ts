@@ -189,21 +189,12 @@ export interface LearningResource {
 
 export interface ImproveInfo {
   match_id: number;
-  current_score: string;
-  potential_score: string;
-  missing: { skill: string; gain: string; resources: LearningResource[] }[];
-  factors: { key: string; label: string; score: string; weight: number; points_lost: string; tip: string }[];
+  missing: boolean;
+  skills: { skill: string; resources: LearningResource[] }[];
 }
 
-/** Missing skills for a job, how much each would raise the fit, and where to learn them. */
+/** Skills to learn for a job, each with learning-platform links. */
 export function getImproveInfo(matchId: number) {
   return apiRequest<ImproveInfo>(`/matches/${matchId}/improve/`);
 }
 
-/** Add a skill the user has learned to their profile; returns the re-scored match. */
-export function markSkillLearned(matchId: number, skill: string) {
-  return apiRequest<{ match: JobMatch; improve: ImproveInfo }>(`/matches/${matchId}/learned/`, {
-    method: "POST",
-    body: JSON.stringify({ skill }),
-  });
-}

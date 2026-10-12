@@ -56,14 +56,6 @@ def skill_score(candidate: Candidate, job: Job) -> tuple[Decimal, list[str], lis
     return _clamp(len(matched) / len(required) * 100), matched, missing
 
 
-def skill_gain(job: Job) -> Decimal:
-    """Points the overall score rises for each missing job skill the candidate adds."""
-    required = _normalise_list(job.skills)
-    if not required:
-        return Decimal("0.00")
-    return _clamp(WEIGHTS["skill_score"] * Decimal(100) / len(required))
-
-
 def experience_score(candidate: Candidate, job: Job) -> Decimal:
     required = _experience_floor(job.experience_required)
     if required is None:
