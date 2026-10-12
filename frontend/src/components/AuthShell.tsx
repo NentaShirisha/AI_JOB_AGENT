@@ -20,7 +20,7 @@ export default function AuthShell({ title, subtitle, children, footer }: {
   return (
     <div className="grid min-h-screen lg:grid-cols-[1fr_1.1fr]">
       <div className="flex flex-col px-6 py-8 sm:px-12">
-        <p className="font-serif text-xl font-semibold tracking-tight">Disha</p>
+        <p className="font-serif text-xl font-semibold tracking-tight">JobWayFinder</p>
         <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-12">
           <h1 className="page-title">{title}</h1>
           <p className="mt-2 text-sm text-muted">{subtitle}</p>

@@ -25,7 +25,7 @@ interface AuthContextValue {
   loading: boolean;
   login: (username: string, password: string) => Promise<void>;
   register: (payload: RegisterPayload) => Promise<void>;
-  loginWithGoogle: (credential: string) => Promise<void>;
+  loginWithGoogle: (accessToken: string) => Promise<void>;
   logout: () => void;
 }
 
@@ -67,8 +67,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(session.user);
   }, []);
 
-  const loginWithGoogle = useCallback(async (credential: string) => {
-    const session = await googleSignIn(credential);
+  const loginWithGoogle = useCallback(async (accessToken: string) => {
+    const session = await googleSignIn(accessToken);
     storeTokens(session);
     setUser(session.user);
   }, []);

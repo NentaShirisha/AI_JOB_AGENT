@@ -1,6 +1,6 @@
 ===============================================================================
-  DISHA - AI JOB AGENT - HOW IT WAS BUILT (complete explanation)
-  "Disha: find jobs that fit, apply with a tailored CV"
+  JOBWAYFINDER - AI JOB AGENT - HOW IT WAS BUILT (complete explanation)
+  "JobWayFinder: find jobs that fit, apply with a tailored CV"
 ===============================================================================
 
 Use this file to explain the project in an interview, a demo, or a review.
@@ -12,9 +12,9 @@ Section 12 has questions people usually ask, with answers.
 1. THE 30-SECOND PITCH
 -------------------------------------------------------------------------------
 
-"I built Disha, an AI job agent that helps a candidate land a job. Disha
-means 'direction' in Hindi and Telugu, and the tagline is 'find jobs that
-fit, apply with a tailored CV'. You upload your resume, a local AI model (Ollama, running on my own machine) reads it and turns
+"I built JobWayFinder, an AI job agent that helps a candidate find their way
+to the right job. The tagline is 'find jobs that fit, apply with a tailored
+CV'. You upload your resume, a local AI model (Ollama, running on my own machine) reads it and turns
 it into a structured profile: name, roles, skills, experience, education.
 The agent then searches live job openings from several job sources - including
 postings from LinkedIn, Indeed, Naukri and company career sites - filtered by

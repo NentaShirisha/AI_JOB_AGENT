@@ -4,12 +4,25 @@ import { useAuth } from "../hooks/useAuth";
 import { ApiError } from "../services/api";
 import { getGoogleClientId } from "../services/authService";
 
-// Minimal typing for Google Identity Services (https://accounts.google.com/gsi/client).
+// Minimal typing for Google Identity Services' OAuth token client (https://accounts.google.com/gsi/client).
+interface TokenResponse {
+  access_token?: string;
+  error?: string;
+}
+
+interface TokenClient {
+  requestAccessToken(options?: { prompt?: string }): void;
+}
+
 interface GoogleIdentity {
   accounts: {
-    id: {
-      initialize(options: { client_id: string; callback: (response: { credential: string }) => void; ux_mode?: string }): void;
-      renderButton(element: HTMLElement, options: Record<string, string | number>): void;
+    oauth2: {
+      initTokenClient(options: {
+        client_id: string;
+        scope: string;
+        callback: (response: TokenResponse) => void;
+        error_callback?: (error: { type: string }) => void;
+      }): TokenClient;
     };
   };
 }
@@ -37,11 +50,28 @@ function loadGoogleScript() {
   return scriptLoading;
 }
 
-/** Google's official "Continue with Google" button; renders nothing until Google sign-in is configured. */
-export default function GoogleButton({ text = "continue_with" }: { text?: "continue_with" | "signup_with" | "signin_with" }) {
+const labels = {
+  signin_with: "Sign in with Google",
+  signup_with: "Sign up with Google",
+  continue_with: "Continue with Google",
+};
+
+function GoogleLogo() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
+      <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+      <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
+      <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
+      <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
+    </svg>
+  );
+}
+
+/** A plain "Sign in with Google" button (no account details shown on the page); hidden until Google sign-in is set up. */
+export default function GoogleButton({ text = "continue_with" }: { text?: keyof typeof labels }) {
   const { loginWithGoogle } = useAuth();
   const navigate = useNavigate();
-  const holder = useRef<HTMLDivElement>(null);
+  const client = useRef<TokenClient | null>(null);
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -52,14 +82,17 @@ export default function GoogleButton({ text = "continue_with" }: { text?: "conti
       .then(async (clientId) => {
         if (!clientId || cancelled) return;
         await loadGoogleScript();
-        if (cancelled || !window.google || !holder.current) return;
-        window.google.accounts.id.initialize({
+        if (cancelled || !window.google) return;
+        client.current = window.google.accounts.oauth2.initTokenClient({
           client_id: clientId,
-          callback: async ({ credential }) => {
-            setBusy(true);
-            setError(null);
+          scope: "openid email profile",
+          callback: async (response) => {
+            if (!response.access_token) {
+              setBusy(false);
+              return; // the user closed or cancelled Google's window
+            }
             try {
-              await loginWithGoogle(credential);
+              await loginWithGoogle(response.access_token);
               navigate("/dashboard");
             } catch (err) {
               setError(err instanceof ApiError ? err.message : "We couldn't sign you in with Google. Please try again.");
@@ -67,14 +100,7 @@ export default function GoogleButton({ text = "continue_with" }: { text?: "conti
               setBusy(false);
             }
           },
-        });
-        window.google.accounts.id.renderButton(holder.current, {
-          theme: "outline",
-          size: "large",
-          shape: "rectangular",
-          text,
-          logo_alignment: "center",
-          width: Math.min(384, window.innerWidth - 48), // Google caps the width at 400px
+          error_callback: () => setBusy(false), // popup closed or blocked
         });
         setReady(true);
       })
@@ -82,12 +108,27 @@ export default function GoogleButton({ text = "continue_with" }: { text?: "conti
     return () => {
       cancelled = true;
     };
-  }, [loginWithGoogle, navigate, text]);
+  }, [loginWithGoogle, navigate]);
+
+  function start() {
+    setError(null);
+    setBusy(true);
+    client.current?.requestAccessToken({ prompt: "select_account" });
+  }
+
+  if (!ready) return null;
 
   return (
-    <div className={ready ? "space-y-3" : "hidden"}>
-      <div ref={holder} className={`flex min-h-[44px] justify-center ${busy ? "pointer-events-none opacity-60" : ""}`} />
-      {busy && <p className="text-center text-sm text-muted">Signing you in…</p>}
+    <div className="space-y-3">
+      <button
+        type="button"
+        onClick={start}
+        disabled={busy}
+        className="flex h-10 w-full items-center justify-center gap-3 rounded border border-[#dadce0] bg-white text-sm font-medium text-[#3c4043] transition-colors hover:bg-[#f8f9fa] disabled:opacity-60"
+      >
+        <GoogleLogo />
+        {busy ? "Signing you in…" : labels[text]}
+      </button>
       {error && <p className="notice notice-error">{error}</p>}
       <div className="flex items-center gap-3 text-xs text-faint">
         <span className="h-px flex-1 bg-line" />

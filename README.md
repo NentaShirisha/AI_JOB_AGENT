@@ -1,6 +1,6 @@
-# Disha: find jobs that fit, apply with a tailored CV
+# JobWayFinder: find jobs that fit, apply with a tailored CV
 
-*Disha* (दिशा) means "direction". An AI job application assistant: it reads your resume, finds live jobs that fit, and prepares a tailored CV and cover letter for each one.
+JobWayFinder helps you find your way to the right job. An AI job application assistant: it reads your resume, finds live jobs that fit, and prepares a tailored CV and cover letter for each one.
 
 Production-structured job application assistant for Windows/local development. AI runs through **Ollama** (no paid LLM APIs). Phases are delivered incrementally; **Phase 9** adds Celery task boundaries, analytics, security hardening, and full verification on top of the Phase 1–8 foundation.
 

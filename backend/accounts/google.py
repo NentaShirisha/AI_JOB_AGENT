@@ -34,6 +34,53 @@ def verify_credential(credential: str) -> dict:
     return claims
 
 
+def verify_access_token(access_token: str) -> dict:
+    """Verify an OAuth access token from our own "Sign in with Google" button.
+
+    Google's tokeninfo confirms the token is live and was issued to *our* client ID
+    (so a token obtained by another app can't be replayed here); userinfo gives the name.
+    """
+    if not settings.GOOGLE_CLIENT_ID:
+        raise GoogleSignInError("Google sign-in isn't set up yet.")
+    failed = GoogleSignInError("We couldn't sign you in with Google. Please try again.")
+    try:
+        import requests
+
+        info = requests.get("https://oauth2.googleapis.com/tokeninfo", params={"access_token": access_token}, timeout=10)
+        if info.status_code != 200:
+            logger.warning("Google access token rejected: HTTP %s", info.status_code)
+            raise failed
+        token = info.json()
+        if token.get("aud") != settings.GOOGLE_CLIENT_ID:
+            logger.warning("Google access token issued to another client")
+            raise failed
+        profile = requests.get(
+            "https://openidconnect.googleapis.com/v1/userinfo",
+            headers={"Authorization": f"Bearer {access_token}"},
+            timeout=10,
+        ).json()
+    except GoogleSignInError:
+        raise
+    except Exception as exc:  # network or parsing problems
+        logger.warning("Google sign-in check failed: %s", exc)
+        raise failed from exc
+
+    sub = token.get("sub") or profile.get("sub")
+    email = token.get("email") or profile.get("email")
+    verified = str(token.get("email_verified", profile.get("email_verified", ""))).lower() == "true"
+    if not sub or profile.get("sub", sub) != sub:
+        raise failed
+    if not email or not verified:
+        raise GoogleSignInError("Your Google account needs a verified email address.")
+    return {
+        "sub": sub,
+        "email": email,
+        "email_verified": True,
+        "given_name": profile.get("given_name", ""),
+        "family_name": profile.get("family_name", ""),
+    }
+
+
 def _unique_username(email: str) -> str:
     base = re.sub(r"[^a-zA-Z0-9_.-]", "", email.split("@")[0])[:30] or "user"
     candidate, suffix = base, 1

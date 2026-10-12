@@ -41,3 +41,19 @@ class FastAuthTests(TestCase):
         User.objects.create_user("someone", "s@example.com", "Strong-pass-123")
         response = self.client.post("/api/auth/login/", {"username": "someone", "password": "wrong"}, format="json")
         self.assertEqual(response.status_code, 401)
+
+
+class HealthCorsTests(TestCase):
+    def test_health_check_answers_cross_origin_preflight(self):
+        from django.test import override_settings
+
+        with override_settings(CORS_ALLOWED_ORIGINS=["https://frontend.example"]):
+            preflight = self.client.options(
+                "/api/health/",
+                HTTP_ORIGIN="https://frontend.example",
+                HTTP_ACCESS_CONTROL_REQUEST_METHOD="GET",
+                HTTP_ACCESS_CONTROL_REQUEST_HEADERS="content-type",
+            )
+            self.assertEqual(preflight["Access-Control-Allow-Origin"], "https://frontend.example")
+            response = self.client.get("/api/health/", HTTP_ORIGIN="https://frontend.example")
+            self.assertEqual(response["Access-Control-Allow-Origin"], "https://frontend.example")

@@ -57,10 +57,10 @@ export async function getGoogleClientId(): Promise<string> {
   return config.client_id || "";
 }
 
-/** Exchange the ID token from Google's button for a Disha session (account created on first use). */
-export async function googleSignIn(credential: string): Promise<Session & { created: boolean }> {
+/** Exchange the Google access token from our sign-in button for a JobWayFinder session (account created on first use). */
+export async function googleSignIn(accessToken: string): Promise<Session & { created: boolean }> {
   return apiRequest<Session & { created: boolean }>("/auth/google/", {
     method: "POST",
-    body: JSON.stringify({ credential }),
+    body: JSON.stringify({ access_token: accessToken }),
   }, false);
 }

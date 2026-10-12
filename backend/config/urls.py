@@ -4,8 +4,8 @@ from django.urls import include, path
 
 from matching.views import RecommendedJobsView
 
-admin.site.site_header = "Disha admin"
-admin.site.site_title = "Disha admin"
+admin.site.site_header = "JobWayFinder admin"
+admin.site.site_title = "JobWayFinder admin"
 
 urlpatterns = [
     path("api/health/", lambda request: JsonResponse({"status": "ok"}), name="health"),

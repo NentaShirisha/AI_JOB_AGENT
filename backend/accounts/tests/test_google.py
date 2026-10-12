@@ -86,3 +86,57 @@ class GoogleSignInTests(TestCase):
         user, created = user_from_google(claims())
         self.assertTrue(created)
         self.assertEqual(user.username, "asha.rao2")
+
+
+class FakeResponse:
+    def __init__(self, status_code, data):
+        self.status_code, self._data = status_code, data
+
+    def json(self):
+        return self._data
+
+
+@override_settings(GOOGLE_CLIENT_ID="test-client.apps.googleusercontent.com")
+class GoogleAccessTokenTests(TestCase):
+    """Our own "Sign in with Google" button sends an OAuth access token."""
+
+    def setUp(self):
+        self.client = APIClient()
+
+    def fake_google(self, aud="test-client.apps.googleusercontent.com", status_code=200, verified="true"):
+        def get(url, **kwargs):
+            if "tokeninfo" in url:
+                return FakeResponse(status_code, {"aud": aud, "sub": "google-123", "email": "asha.rao@gmail.com", "email_verified": verified})
+            return FakeResponse(200, {"sub": "google-123", "given_name": "Asha", "family_name": "Rao", "email": "asha.rao@gmail.com"})
+        return get
+
+    def post(self):
+        return self.client.post(URL, {"access_token": "ya29.token"}, format="json")
+
+    def test_valid_token_signs_in_and_creates_account(self):
+        with patch("requests.get", side_effect=self.fake_google()):
+            response = self.post()
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertEqual(response.data["user"]["first_name"], "Asha")
+        self.assertTrue(GoogleAccount.objects.filter(sub="google-123").exists())
+
+    def test_token_issued_to_another_app_is_refused(self):
+        with patch("requests.get", side_effect=self.fake_google(aud="someone-elses-app.apps.googleusercontent.com")):
+            response = self.post()
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(User.objects.count(), 0)
+
+    def test_expired_or_fake_token_is_refused(self):
+        with patch("requests.get", side_effect=self.fake_google(status_code=400)):
+            self.assertEqual(self.post().status_code, 400)
+
+    def test_unverified_email_is_refused(self):
+        with patch("requests.get", side_effect=self.fake_google(verified="false")):
+            self.assertEqual(self.post().status_code, 400)
+
+    def test_same_google_account_via_either_button_is_one_user(self):
+        with patch("google.oauth2.id_token.verify_oauth2_token", return_value=claims()):
+            first = self.client.post(URL, {"credential": "id.token.here"}, format="json")
+        with patch("requests.get", side_effect=self.fake_google()):
+            second = self.post()
+        self.assertEqual(first.data["user"]["id"], second.data["user"]["id"])

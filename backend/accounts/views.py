@@ -7,7 +7,7 @@ from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView
 
-from .google import GoogleSignInError, user_from_google, verify_credential
+from .google import GoogleSignInError, user_from_google, verify_access_token, verify_credential
 from .serializers import RegisterSerializer, UserSerializer
 
 
@@ -59,11 +59,13 @@ class GoogleSignInView(APIView):
         return Response({"client_id": settings.GOOGLE_CLIENT_ID})
 
     def post(self, request):
+        # Our own button sends an OAuth access token; Google's rendered button sends an ID token.
+        access_token = request.data.get("access_token")
         credential = request.data.get("credential")
-        if not isinstance(credential, str) or not credential:
+        if not (isinstance(access_token, str) and access_token) and not (isinstance(credential, str) and credential):
             return Response({"detail": "Missing Google sign-in details."}, status=status.HTTP_400_BAD_REQUEST)
         try:
-            claims = verify_credential(credential)
+            claims = verify_access_token(access_token) if access_token else verify_credential(credential)
         except GoogleSignInError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         user, created = user_from_google(claims)
