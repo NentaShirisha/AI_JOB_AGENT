@@ -1,6 +1,7 @@
 import { FormEvent, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import AuthShell from "../components/AuthShell";
+import { useSlowNotice } from "../hooks/useSlowNotice";
 import { ApiError } from "../services/api";
 import { useAuth } from "../hooks/useAuth";
 
@@ -25,6 +26,7 @@ export default function Register() {
   });
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const slow = useSlowNotice(submitting);
 
   if (user) {
     return <Navigate to="/dashboard" replace />;
@@ -74,6 +76,7 @@ export default function Register() {
           </label>
         ))}
         {error && <p className="notice notice-error sm:col-span-2">{error}</p>}
+        {slow && <p className="text-sm text-muted sm:col-span-2">Getting things ready… this can take up to a minute the first time.</p>}
         <button type="submit" disabled={submitting} className="btn btn-primary sm:col-span-2">
           {submitting ? "Creating account…" : "Create account"}
         </button>

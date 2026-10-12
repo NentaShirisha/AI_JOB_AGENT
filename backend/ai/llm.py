@@ -19,7 +19,7 @@ from .ollama_client import OllamaClient
 logger = logging.getLogger(__name__)
 
 
-UNAVAILABLE = "The AI service isn't available right now. Please try again in a few minutes."
+UNAVAILABLE = "Something went wrong on our side. Please try again in a moment."
 
 
 class CloudAIError(AIServiceError):
@@ -40,7 +40,7 @@ def _post_json(url: str, payload: dict[str, Any], headers: dict[str, str], provi
         # Details (bad key, quota) go to the server log; users get a plain message.
         logger.warning("%s request failed with HTTP %s.", provider, exc.code)
         if exc.code == 429:
-            raise CloudAIError("The AI service is busy right now. Please try again in a minute.") from exc
+            raise CloudAIError("Things are busy right now. Please try again in a minute.") from exc
         raise CloudAIError(UNAVAILABLE) from exc
     except (urllib.error.URLError, TimeoutError) as exc:
         logger.warning("%s could not be reached: %s", provider, exc)

@@ -61,7 +61,7 @@ export default function JobPreferences() {
   }
 
   if (loading) return <p className="text-sm text-muted">Loading preferences...</p>;
-  if (!preferences) return <p className="notice notice-error">{error || "Preferences unavailable."}</p>;
+  if (!preferences) return <p className="notice notice-error">{error || "We couldn't load your preferences. Please refresh the page."}</p>;
 
   const form = { ...emptyPreferences, ...preferences };
   return (

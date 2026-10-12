@@ -44,7 +44,7 @@ class OllamaClient:
         except TimeoutError as exc:
             # Admin hint stays in the log: raise OLLAMA_TIMEOUT_SECONDS or use a smaller model.
             logger.warning("Ollama timed out after %ss (OLLAMA_TIMEOUT_SECONDS).", self.timeout_seconds)
-            raise OllamaUnavailableError("The AI took too long to respond. Please try again.") from exc
+            raise OllamaUnavailableError("That took longer than expected. Please try again.") from exc
 
     def list_models(self) -> list[str]:
         request = urllib.request.Request(
@@ -90,6 +90,7 @@ class OllamaClient:
         message = result.get("message") or {}
         content = message.get("content")
         if not content:
-            raise OllamaUnavailableError("Ollama returned an empty response.")
+            logger.warning("Ollama returned an empty response.")
+            raise OllamaUnavailableError()
         logger.debug("Ollama response received (%s chars)", len(content))
         return content

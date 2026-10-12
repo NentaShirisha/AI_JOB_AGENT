@@ -77,7 +77,7 @@ export default function CVEditor({
       <section className="card-pad">
         <h2 className="section-title">CV for this job</h2>
         <p className="mt-1.5 text-sm text-muted">
-          {error ? `We couldn't write the CV this time: ${error}` : "A version of your CV rewritten for this job, using only facts from your resume."}
+          {error ? "We couldn't write the CV just now. Please try again in a moment." : "A version of your CV rewritten for this job, using only facts from your resume."}
         </p>
         <button type="button" onClick={regenerate} disabled={busy !== null} className="btn btn-primary mt-4">
           {busy === "regenerate" ? "Writing your CV…" : "Write CV for this job"}

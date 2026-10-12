@@ -85,9 +85,6 @@ function JobResults({ results }: { results: ResumeJobResults }) {
           ))}
         </div>
       )}
-      {results.warnings.map((warning) => (
-        <p key={warning} className="notice notice-warn">{warning}</p>
-      ))}
       {results.matches.length === 0 ? (
         <p className="empty">No similar jobs right now. Try a longer “Date posted” range, or add preferred roles in Preferences.</p>
       ) : (

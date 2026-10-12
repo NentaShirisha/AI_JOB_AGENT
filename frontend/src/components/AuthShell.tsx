@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
+import { warmUp } from "../services/authService";
 
 const steps = [
   ["Upload your resume", "It is read once and turned into a profile you can edit."],
@@ -12,6 +13,10 @@ export default function AuthShell({ title, subtitle, children, footer }: {
   children: ReactNode;
   footer: ReactNode;
 }) {
+  useEffect(() => {
+    warmUp(); // start waking the server while the form is being filled in
+  }, []);
+
   return (
     <div className="grid min-h-screen lg:grid-cols-[1fr_1.1fr]">
       <div className="flex flex-col px-6 py-8 sm:px-12">

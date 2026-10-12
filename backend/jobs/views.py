@@ -165,4 +165,5 @@ class JobSearchView(APIView):
             sort=serializer.validated_data["sort"],
         )
         result["matches"] = JobMatchSerializer(result["matches"], many=True).data
+        result["warnings"] = []  # failing sources are skipped quietly (and logged)
         return Response(result)

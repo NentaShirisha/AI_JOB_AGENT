@@ -102,9 +102,6 @@ export default function JobSearch() {
           {results.matches.length === 0 && (
             <p className="empty">Nothing relevant was posted in this time range. Try a longer “Date posted” range or a broader title.</p>
           )}
-          {results.warnings.map((warning) => (
-            <p key={warning} className="notice notice-warn">{warning}</p>
-          ))}
           <JobMatchList matches={results.matches} />
           <PortalLinks links={results.portal_links} query={results.query} />
         </section>

@@ -113,7 +113,8 @@ class CvApiTests(TestCase):
         self.assertEqual(response.status_code, 201)
         self.assertEqual(response.data["cover_letter"], "Letter")
         self.assertIsNone(response.data["preparation_data"]["tailored_cv"])
-        self.assertEqual(response.data["preparation_data"]["cv_error"], "rate limit")
+        self.assertEqual(response.data["preparation_data"]["cv_error"], "We couldn't write the CV just now. Please try again in a moment.")
+        self.assertNotIn("rate limit", str(response.data))
 
     def test_edit_and_download(self):
         application_id = self._prepare().data["id"]

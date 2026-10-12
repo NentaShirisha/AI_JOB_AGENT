@@ -63,7 +63,7 @@ export default function CandidateProfile() {
   }
 
   if (!candidate) {
-    return <p className="notice notice-error">{error || "Profile unavailable."}</p>;
+    return <p className="notice notice-error">{error || "We couldn't load your profile. Please refresh the page."}</p>;
   }
 
   return (

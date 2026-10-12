@@ -1,3 +1,5 @@
+import logging
+
 from django.db import transaction
 from django.http import HttpResponse
 from django.db.models import Q
@@ -21,6 +23,9 @@ from .serializers import (
     ApplicationSerializer,
     ApplicationUpdateSerializer,
 )
+
+
+logger = logging.getLogger(__name__)
 
 
 def get_candidate(user):
@@ -54,7 +59,8 @@ def generate_cv(resume, job) -> tuple[dict | None, str]:
     try:
         return CVGenerator().generate(resume.parsed_data or {}, job_context(job)), ""
     except AIServiceError as exc:
-        return None, str(exc)
+        logger.warning("CV generation failed for job %s: %s", job.pk, exc)
+        return None, "We couldn't write the CV just now. Please try again in a moment."
 
 
 def candidate_context(candidate):
@@ -139,9 +145,11 @@ class ApplicationPrepareView(APIView):
             )
         except (AIServiceError, ApplicationPreparationError) as exc:
             application.status = Application.Status.PREPARING
-            application.preparation_error = str(exc)
+            logger.warning("Application %s could not be prepared: %s", application.id, exc)
+            message = "We couldn't prepare this application just now. Please try again in a moment."
+            application.preparation_error = message
             application.save(update_fields=["status", "preparation_error", "updated_at"])
-            return Response({"detail": str(exc), "application_id": application.id}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+            return Response({"detail": message, "application_id": application.id}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
 
         tailored_cv, cv_error = generate_cv(resume, job)
         with transaction.atomic():

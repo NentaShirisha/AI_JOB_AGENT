@@ -10,18 +10,27 @@ export interface RegisterPayload {
   last_name?: string;
 }
 
-export async function register(payload: RegisterPayload): Promise<User> {
-  return apiRequest<User>("/auth/register/", {
+export interface Session extends AuthTokens {
+  user: User;
+}
+
+export async function register(payload: RegisterPayload): Promise<Session> {
+  return apiRequest<Session>("/auth/register/", {
     method: "POST",
     body: JSON.stringify(payload),
   }, false);
 }
 
-export async function login(username: string, password: string): Promise<AuthTokens> {
-  return apiRequest<AuthTokens>("/auth/login/", {
+export async function login(username: string, password: string): Promise<Session> {
+  return apiRequest<Session>("/auth/login/", {
     method: "POST",
     body: JSON.stringify({ username, password }),
   }, false);
+}
+
+/** Wake a sleeping server (free hosting) while the user is still typing. */
+export function warmUp() {
+  apiRequest("/health/", {}, false).catch(() => undefined);
 }
 
 export async function fetchMe(): Promise<User> {

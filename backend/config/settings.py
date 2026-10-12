@@ -108,6 +108,13 @@ else:
         }
     }
 
+# Argon2id first (fast on small servers, OWASP-recommended); PBKDF2 kept so older
+# password hashes still verify and get upgraded on the next sign-in.
+PASSWORD_HASHERS = [
+    "accounts.hashers.FastArgon2PasswordHasher",
+    "django.contrib.auth.hashers.PBKDF2PasswordHasher",
+]
+
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
     {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator"},

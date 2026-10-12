@@ -1,3 +1,4 @@
+import logging
 from datetime import timedelta
 from decimal import Decimal, InvalidOperation
 
@@ -14,6 +15,8 @@ from .exceptions import SemanticModelUnavailable
 from .models import JobMatch
 from .scoring import calculate_match
 from .serializers import JobMatchSerializer
+
+logger = logging.getLogger(__name__)
 
 
 def get_candidate(user):
@@ -43,7 +46,8 @@ class JobMatchView(APIView):
         try:
             result = calculate_match(candidate, job, preference)
         except SemanticModelUnavailable as exc:
-            return Response({"detail": str(exc)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+            logger.warning("Match scoring failed: %s", exc)
+            return Response({"detail": "Something went wrong on our side. Please try again in a moment."}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
         match, _ = JobMatch.objects.update_or_create(
             candidate=candidate, job=job, defaults=result
         )

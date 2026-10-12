@@ -1,6 +1,7 @@
 import { FormEvent, useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import AuthShell from "../components/AuthShell";
+import { useSlowNotice } from "../hooks/useSlowNotice";
 import { ApiError } from "../services/api";
 import { useAuth } from "../hooks/useAuth";
 
@@ -11,6 +12,7 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const slow = useSlowNotice(submitting);
 
   if (user) {
     return <Navigate to="/dashboard" replace />;
@@ -62,6 +64,7 @@ export default function Login() {
           />
         </label>
         {error && <p className="notice notice-error">{error}</p>}
+        {slow && <p className="text-sm text-muted">Getting things ready… the first sign-in after a quiet spell can take up to a minute.</p>}
         <button type="submit" disabled={submitting} className="btn btn-primary w-full">
           {submitting ? "Signing in…" : "Sign in"}
         </button>

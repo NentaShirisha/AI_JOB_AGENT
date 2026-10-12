@@ -1,11 +1,12 @@
+import logging
+
 from django.db import transaction
 from django.http import FileResponse, Http404
 from rest_framework import generics, permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from ai.exceptions import AIServiceError, OllamaModelNotFoundError, OllamaUnavailableError
-from ai.exceptions import ResumeParseError
+from ai.exceptions import AIServiceError
 from ai.resume_parser import ResumeParser
 from candidates.models import Candidate
 from jobs.discovery_serializers import JobSearchFiltersSerializer
@@ -31,6 +32,11 @@ from .serializers import (
     ResumeUploadSerializer,
 )
 from .validators import validate_upload
+
+
+logger = logging.getLogger(__name__)
+
+READ_RETRY = "We couldn't read your resume just now. Please try again in a moment."
 
 
 def _get_candidate(user) -> Candidate:
@@ -180,26 +186,13 @@ class ResumeParseView(APIView):
         parser = ResumeParser()
         try:
             parsed = parser.parse(resume.extracted_text)
-        except OllamaUnavailableError as exc:
-            resume.parse_status = Resume.ParseStatus.FAILED
-            resume.parse_error = str(exc)
-            resume.save(update_fields=["parse_status", "parse_error", "updated_at"])
-            return Response({"detail": str(exc)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
-        except OllamaModelNotFoundError as exc:
-            resume.parse_status = Resume.ParseStatus.FAILED
-            resume.parse_error = str(exc)
-            resume.save(update_fields=["parse_status", "parse_error", "updated_at"])
-            return Response({"detail": str(exc)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
-        except ResumeParseError as exc:
-            resume.parse_status = Resume.ParseStatus.FAILED
-            resume.parse_error = str(exc)
-            resume.save(update_fields=["parse_status", "parse_error", "updated_at"])
-            return Response({"detail": str(exc)}, status=status.HTTP_422_UNPROCESSABLE_ENTITY)
         except AIServiceError as exc:
+            # The technical reason goes to the log; the user gets a calm, actionable message.
+            logger.warning("Resume %s could not be parsed: %s", resume.pk, exc)
             resume.parse_status = Resume.ParseStatus.FAILED
-            resume.parse_error = str(exc)
+            resume.parse_error = READ_RETRY
             resume.save(update_fields=["parse_status", "parse_error", "updated_at"])
-            return Response({"detail": str(exc)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+            return Response({"detail": READ_RETRY}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
 
         with transaction.atomic():
             resume.parsed_data = parsed
@@ -268,7 +261,8 @@ class ResumeJobsView(APIView):
                 sort=filters.validated_data["sort"],
             )
         except SemanticModelUnavailable as exc:
-            return Response({"detail": str(exc)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+            logger.warning("Job ranking failed: %s", exc)
+            return Response({"detail": "Something went wrong on our side. Please try again in a moment."}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
         except ResumeJobSearchError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_502_BAD_GATEWAY)
 
@@ -279,7 +273,7 @@ class ResumeJobsView(APIView):
                 "skills": result["skills"],
                 "searched_count": result["searched_count"],
                 "providers": result["providers"],
-                "warnings": result["warnings"],
+                "warnings": [],  # failing sources are skipped quietly (and logged)
                 "location": result["location"],
                 "portal_links": result["portal_links"],
                 "sources": result["sources"],

@@ -1,9 +1,13 @@
+import logging
+
 from django.conf import settings
 
 from applications.models import Application
 
 from .browser_manager import browser_manager
-from .exceptions import AutomationNotPermitted
+from .exceptions import AutomationNotPermitted, AutomationUnavailable
+
+logger = logging.getLogger(__name__)
 
 
 class ApplicationAssistant:
@@ -22,7 +26,16 @@ class ApplicationAssistant:
                 "manual_submission_required": True,
                 "warning": "The listing opened in a new tab. Review and submit there yourself.",
             }
-        opened = browser_manager.open_public_listing(application.job.url)
+        try:
+            opened = browser_manager.open_public_listing(application.job.url)
+        except AutomationUnavailable as exc:
+            logger.warning("Browser helper failed, falling back to a new tab: %s", exc)
+            return {
+                "opened": False,
+                "url": application.job.url,
+                "manual_submission_required": True,
+                "warning": "The listing opened in a new tab. Review and submit there yourself.",
+            }
         return {
             "opened": True,
             "manual_submission_required": True,

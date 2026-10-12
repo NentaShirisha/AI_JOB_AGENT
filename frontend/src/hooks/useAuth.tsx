@@ -53,16 +53,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [bootstrap]);
 
   const login = useCallback(async (username: string, password: string) => {
-    const tokens = await loginRequest(username, password);
-    storeTokens(tokens);
-    const me = await fetchMe();
-    setUser(me);
+    const session = await loginRequest(username, password);
+    storeTokens(session);
+    setUser(session.user);
   }, []);
 
   const register = useCallback(async (payload: RegisterPayload) => {
-    await registerRequest(payload);
-    await login(payload.username, payload.password);
-  }, [login]);
+    const session = await registerRequest(payload);
+    storeTokens(session);
+    setUser(session.user);
+  }, []);
 
   const logout = useCallback(() => {
     clearTokens();
