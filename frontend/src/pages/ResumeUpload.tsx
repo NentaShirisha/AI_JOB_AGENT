@@ -120,12 +120,12 @@ function JobResults({
           ))}
         </div>
       )}
+      <PortalLinks links={results.portal_links} query={results.search_terms[0]} />
       {results.matches.length === 0 ? (
         <p className="empty">No similar jobs right now. Try a longer “Date posted” range, or add preferred roles in Preferences.</p>
       ) : (
         <JobMatchList matches={results.matches} />
       )}
-      <PortalLinks links={results.portal_links} query={results.search_terms[0]} />
     </section>
   );
 }

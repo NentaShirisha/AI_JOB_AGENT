@@ -99,11 +99,11 @@ export default function JobSearch() {
               <p className="text-xs text-faint">From {results.providers.join(", ")} · {results.searched_count} checked</p>
             )}
           </div>
+          <PortalLinks links={results.portal_links} query={results.query} />
           {results.matches.length === 0 && (
             <p className="empty">Nothing relevant was posted in this time range. Try a longer “Date posted” range or a broader title.</p>
           )}
           <JobMatchList matches={results.matches} />
-          <PortalLinks links={results.portal_links} query={results.query} />
         </section>
       )}
     </div>

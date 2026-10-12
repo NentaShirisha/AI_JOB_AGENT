@@ -33,13 +33,17 @@ function fitLabel(score: number) {
 export function PortalLinks({ links, query }: { links: PortalLink[]; query?: string }) {
   if (!links.length) return null;
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
-      <span className="text-muted">Also search {query ? <span className="text-ink">“{query}”</span> : null} on</span>
-      {links.map((link) => (
-        <a key={link.name} href={link.url} target="_blank" rel="noreferrer" className="link">
-          {link.name} ↗
-        </a>
-      ))}
+    <div className="card flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center">
+      <p className="shrink-0 text-sm text-muted">
+        Search {query ? <span className="text-ink">“{query}”</span> : "this"} on
+      </p>
+      <div className="flex flex-wrap gap-2">
+        {links.map((link) => (
+          <a key={link.name} href={link.url} target="_blank" rel="noreferrer" className="btn btn-secondary btn-sm">
+            {link.name} ↗
+          </a>
+        ))}
+      </div>
     </div>
   );
 }
