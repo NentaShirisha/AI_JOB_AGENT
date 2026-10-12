@@ -50,3 +50,17 @@ export function clearTokens() {
 export function hasStoredSession(): boolean {
   return Boolean(localStorage.getItem("access_token"));
 }
+
+/** Google's public OAuth client ID, or "" when Google sign-in isn't set up. */
+export async function getGoogleClientId(): Promise<string> {
+  const config = await apiRequest<{ client_id: string }>("/auth/google/", {}, false);
+  return config.client_id || "";
+}
+
+/** Exchange the ID token from Google's button for a Disha session (account created on first use). */
+export async function googleSignIn(credential: string): Promise<Session & { created: boolean }> {
+  return apiRequest<Session & { created: boolean }>("/auth/google/", {
+    method: "POST",
+    body: JSON.stringify({ credential }),
+  }, false);
+}

@@ -46,3 +46,5 @@ services:
         value: in
       - key: JOOBLE_API_KEY
         sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false # OAuth "Web application" client ID, for Sign in with Google

@@ -238,6 +238,9 @@ MATCHING_EMBEDDING_MODEL = os.getenv(
     "MATCHING_EMBEDDING_MODEL", "sentence-transformers/all-MiniLM-L6-v2"
 )
 
+# Sign in with Google: the OAuth "Web application" client ID from Google Cloud (public, not a secret).
+GOOGLE_CLIENT_ID = env("GOOGLE_CLIENT_ID")
+
 # Optional job-search aggregators (free tiers). Without keys only remote-job feeds are searched.
 JSEARCH_API_KEY = env("JSEARCH_API_KEY")
 ADZUNA_APP_ID = env("ADZUNA_APP_ID")

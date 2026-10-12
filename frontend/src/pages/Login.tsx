@@ -1,6 +1,7 @@
 import { FormEvent, useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import AuthShell from "../components/AuthShell";
+import GoogleButton from "../components/GoogleButton";
 import { useSlowNotice } from "../hooks/useSlowNotice";
 import { ApiError } from "../services/api";
 import { useAuth } from "../hooks/useAuth";
@@ -40,6 +41,9 @@ export default function Login() {
       subtitle="Welcome back. Pick up where you left off."
       footer={<>New here? <Link to="/register" className="link">Create an account</Link></>}
     >
+      <div className="mb-6">
+        <GoogleButton text="signin_with" />
+      </div>
       <form onSubmit={handleSubmit} className="space-y-5">
         <label className="block">
           <span className="label">Username</span>

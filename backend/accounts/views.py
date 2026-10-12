@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from rest_framework import generics, permissions, status
 from rest_framework.response import Response
@@ -6,6 +7,7 @@ from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView
 
+from .google import GoogleSignInError, user_from_google, verify_credential
 from .serializers import RegisterSerializer, UserSerializer
 
 
@@ -46,3 +48,27 @@ class LoginView(TokenObtainPairView):
 class MeView(APIView):
     def get(self, request):
         return Response(UserSerializer(request.user).data)
+
+
+class GoogleSignInView(APIView):
+    """GET: the client ID the browser needs (empty if not set up). POST: sign in with a Google ID token."""
+
+    permission_classes = [permissions.AllowAny]
+
+    def get(self, request):
+        return Response({"client_id": settings.GOOGLE_CLIENT_ID})
+
+    def post(self, request):
+        credential = request.data.get("credential")
+        if not isinstance(credential, str) or not credential:
+            return Response({"detail": "Missing Google sign-in details."}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            claims = verify_credential(credential)
+        except GoogleSignInError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        user, created = user_from_google(claims)
+        if not user.is_active:
+            return Response({"detail": "This account is disabled."}, status=status.HTTP_403_FORBIDDEN)
+        payload = session_payload(user)
+        payload["created"] = created
+        return Response(payload, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)

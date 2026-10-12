@@ -1,6 +1,7 @@
 import { FormEvent, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import AuthShell from "../components/AuthShell";
+import GoogleButton from "../components/GoogleButton";
 import { useSlowNotice } from "../hooks/useSlowNotice";
 import { ApiError } from "../services/api";
 import { useAuth } from "../hooks/useAuth";
@@ -61,6 +62,9 @@ export default function Register() {
       subtitle="It takes a minute. Your resume comes next."
       footer={<>Already have an account? <Link to="/login" className="link">Sign in</Link></>}
     >
+      <div className="mb-6">
+        <GoogleButton text="signup_with" />
+      </div>
       <form onSubmit={handleSubmit} className="grid gap-4 sm:grid-cols-2">
         {fields.map((field) => (
           <label key={field.key} className={`block ${field.wide ? "sm:col-span-2" : ""}`}>

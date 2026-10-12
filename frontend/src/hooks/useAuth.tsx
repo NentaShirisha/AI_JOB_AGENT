@@ -10,6 +10,7 @@ import {
 import {
   clearTokens,
   fetchMe,
+  googleSignIn,
   hasStoredSession,
   login as loginRequest,
   register as registerRequest,
@@ -24,6 +25,7 @@ interface AuthContextValue {
   loading: boolean;
   login: (username: string, password: string) => Promise<void>;
   register: (payload: RegisterPayload) => Promise<void>;
+  loginWithGoogle: (credential: string) => Promise<void>;
   logout: () => void;
 }
 
@@ -65,6 +67,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(session.user);
   }, []);
 
+  const loginWithGoogle = useCallback(async (credential: string) => {
+    const session = await googleSignIn(credential);
+    storeTokens(session);
+    setUser(session.user);
+  }, []);
+
   const logout = useCallback(() => {
     clearTokens();
     resetSavedJobs();
@@ -72,8 +80,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ user, loading, login, register, logout }),
-    [user, loading, login, register, logout],
+    () => ({ user, loading, login, register, loginWithGoogle, logout }),
+    [user, loading, login, register, loginWithGoogle, logout],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
