@@ -46,7 +46,7 @@ def skill_score(candidate: Candidate, job: Job) -> tuple[Decimal, list[str], lis
         for skill in candidate.skills.all()
         if skill.skill.strip()
     }
-    required = {item: item for item in _normalise_list(job.skills)}
+    required = {_normalise(str(item)): str(item).strip() for item in job.skills if str(item).strip()}  # keep the job's casing
     if not required:
         return Decimal("0.00"), [], []
     matched_keys = sorted(set(candidate_skills) & set(required))
@@ -54,6 +54,14 @@ def skill_score(candidate: Candidate, job: Job) -> tuple[Decimal, list[str], lis
     matched = [candidate_skills[key] for key in matched_keys]
     missing = [required[key] for key in missing_keys]
     return _clamp(len(matched) / len(required) * 100), matched, missing
+
+
+def skill_gain(job: Job) -> Decimal:
+    """Points the overall score rises for each missing job skill the candidate adds."""
+    required = _normalise_list(job.skills)
+    if not required:
+        return Decimal("0.00")
+    return _clamp(WEIGHTS["skill_score"] * Decimal(100) / len(required))
 
 
 def experience_score(candidate: Candidate, job: Job) -> Decimal:

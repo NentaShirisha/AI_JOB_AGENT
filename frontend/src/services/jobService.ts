@@ -180,3 +180,29 @@ export function saveJob(jobId: number) {
 export function unsaveJob(jobId: number) {
   return apiRequest<null>(`/jobs/${jobId}/save/`, { method: "DELETE" });
 }
+
+export interface LearningResource {
+  name: string;
+  url: string;
+  free: boolean;
+}
+
+export interface ImproveInfo {
+  match_id: number;
+  current_score: string;
+  potential_score: string;
+  missing: { skill: string; gain: string; resources: LearningResource[] }[];
+}
+
+/** Missing skills for a job, how much each would raise the fit, and where to learn them. */
+export function getImproveInfo(matchId: number) {
+  return apiRequest<ImproveInfo>(`/matches/${matchId}/improve/`);
+}
+
+/** Add a skill the user has learned to their profile; returns the re-scored match. */
+export function markSkillLearned(matchId: number, skill: string) {
+  return apiRequest<{ match: JobMatch; improve: ImproveInfo }>(`/matches/${matchId}/learned/`, {
+    method: "POST",
+    body: JSON.stringify({ skill }),
+  });
+}

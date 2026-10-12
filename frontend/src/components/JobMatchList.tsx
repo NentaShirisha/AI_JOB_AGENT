@@ -1,4 +1,6 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
+import ImproveFit from "./ImproveFit";
 import { useSavedJobs } from "../hooks/useSavedJobs";
 import type { JobMatch, PortalLink } from "../services/jobService";
 
@@ -51,10 +53,13 @@ export function PortalLinks({ links, query }: { links: PortalLink[]; query?: str
 
 export default function JobMatchList({ matches }: { matches: JobMatch[] }) {
   const { isSaved, toggle } = useSavedJobs();
+  const [updated, setUpdated] = useState<Record<number, JobMatch>>({}); // re-scored after "I've learned this"
+  const [openId, setOpenId] = useState<number | null>(null);
   if (!matches.length) return null;
   return (
     <ul className="card divide-y divide-line">
-      {matches.map((match) => {
+      {matches.map((original) => {
+        const match = updated[original.id] ?? original;
         const score = Math.round(Number(match.overall_score));
         const place = [match.job_location, match.job_remote ? "Remote" : ""].filter(Boolean).join(" · ");
         const meta = [postedLabel(match.job_posted_at), salaryLabel(match.job_salary_min, match.job_salary_max), sourceLabel(match)].filter(Boolean);
@@ -107,7 +112,20 @@ export default function JobMatchList({ matches }: { matches: JobMatch[] }) {
                 >
                   {isSaved(match.job) ? "Saved ✓" : "Save"}
                 </button>
+                {match.missing_skills.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setOpenId(openId === match.id ? null : match.id)}
+                    aria-expanded={openId === match.id}
+                    className="btn btn-ghost btn-sm"
+                  >
+                    {openId === match.id ? "Hide tips" : "Improve your fit"}
+                  </button>
+                )}
               </div>
+              {openId === match.id && (
+                <ImproveFit matchId={match.id} onUpdated={(next) => setUpdated((current) => ({ ...current, [next.id]: next }))} />
+              )}
             </div>
 
             <div className="order-first flex shrink-0 items-center gap-3 sm:order-none sm:w-28 sm:flex-col sm:items-end sm:gap-1.5">

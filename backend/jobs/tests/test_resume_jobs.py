@@ -93,3 +93,12 @@ class ResumeJobsEndpointTests(APITestCase):
         other = get_user_model().objects.create_user("other", "other@example.com", "pass12345!")
         self.client.force_authenticate(other)
         self.assertEqual(self.client.get(f"/api/resumes/{self.resume.id}/jobs/").status_code, 404)
+
+
+class SkillNamesTests(APITestCase):
+    def test_skills_are_named_properly_and_not_duplicated(self):
+        from jobs.resume_jobs import listing_skills
+
+        listing = Listing("Dev", "X", "Python, FastAPI, AWS and CI/CD. Build REST APIs with React and React.js.", "Remote", "u", "T")
+        skills = listing_skills(listing, ["Python", "REST APIs", "React.js"])
+        self.assertEqual(skills, ["AWS", "CI/CD", "FastAPI", "Python", "React.js", "REST APIs"])

@@ -8,12 +8,13 @@ from rest_framework import generics, permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from candidates.models import Candidate
+from candidates.models import Candidate, CandidateSkill
 from jobs.models import Job, JobPreference
 
 from .exceptions import SemanticModelUnavailable
+from .learning import learning_resources
 from .models import JobMatch
-from .scoring import calculate_match
+from .scoring import calculate_match, skill_gain
 from .serializers import JobMatchSerializer
 
 logger = logging.getLogger(__name__)
@@ -97,3 +98,51 @@ class RecommendedJobsView(JobMatchListView):
             for company in preference.excluded_companies:
                 queryset = queryset.exclude(job__company__iexact=company)
         return queryset
+
+
+def _improve_payload(match: JobMatch) -> dict:
+    gain = skill_gain(match.job)
+    missing = [
+        {"skill": skill, "gain": gain, "resources": learning_resources(skill)}
+        for skill in match.missing_skills
+    ]
+    potential = min(Decimal("100"), match.overall_score + gain * len(missing))
+    return {"match_id": match.id, "current_score": match.overall_score, "potential_score": potential, "missing": missing}
+
+
+class MatchImproveView(APIView):
+    """GET: missing skills for a job, how much each raises the fit, and where to learn it."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request, pk):
+        match = JobMatch.objects.select_related("job").filter(pk=pk, candidate__user=request.user).first()
+        if match is None:
+            return Response({"detail": "Match not found."}, status=status.HTTP_404_NOT_FOUND)
+        return Response(_improve_payload(match))
+
+
+class MatchLearnedSkillView(APIView):
+    """POST {skill}: add a skill the user has learned to their profile and re-score this job."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, pk):
+        match = JobMatch.objects.select_related("job", "candidate").filter(pk=pk, candidate__user=request.user).first()
+        if match is None:
+            return Response({"detail": "Match not found."}, status=status.HTTP_404_NOT_FOUND)
+        skill = str(request.data.get("skill") or "").strip()[:128]
+        if not skill:
+            return Response({"detail": "Choose a skill to add."}, status=status.HTTP_400_BAD_REQUEST)
+
+        candidate = match.candidate
+        if not candidate.skills.filter(skill__iexact=skill).exists():
+            CandidateSkill.objects.create(candidate=candidate, skill=skill, category=CandidateSkill.Category.TECHNICAL)
+
+        preference, _ = JobPreference.objects.get_or_create(candidate=candidate)
+        semantic = match.semantic_score  # unchanged by a skill; avoids re-running text similarity
+        result = calculate_match(candidate, match.job, preference, semantic_scorer=lambda *_: semantic)
+        for field, value in result.items():
+            setattr(match, field, value)
+        match.save()
+        return Response({"match": JobMatchSerializer(match).data, "improve": _improve_payload(match)})

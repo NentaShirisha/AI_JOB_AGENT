@@ -132,13 +132,40 @@ def _skill_pattern(skill: str) -> re.Pattern:
     return re.compile(r"(?<![\w+#.])" + re.escape(skill.lower()) + r"(?![\w+#])")
 
 
+# How skills are written when shown to users (COMMON_SKILLS are lower-case for matching).
+SKILL_DISPLAY = {
+    "aws": "AWS", "gcp": "GCP", "sql": "SQL", "nosql": "NoSQL", "html": "HTML", "css": "CSS", "php": "PHP",
+    "c++": "C++", "c#": "C#", ".net": ".NET", "ci/cd": "CI/CD", "etl": "ETL", "nlp": "NLP", "llm": "LLM",
+    "ui/ux": "UI/UX", "qa": "QA", "crm": "CRM", "seo": "SEO", "sem": "SEM", "gaap": "GAAP", "ifrs": "IFRS",
+    "fp&a": "FP&A", "sap": "SAP", "javascript": "JavaScript", "typescript": "TypeScript", "react.js": "React.js",
+    "next.js": "Next.js", "node.js": "Node.js", "fastapi": "FastAPI", "graphql": "GraphQL", "postgresql": "PostgreSQL",
+    "mysql": "MySQL", "mongodb": "MongoDB", "pyspark": "PySpark", "pytorch": "PyTorch", "tensorflow": "TensorFlow",
+    "scikit-learn": "scikit-learn", "numpy": "NumPy", "power bi": "Power BI", "netsuite": "NetSuite",
+    "quickbooks": "QuickBooks", "hubspot": "HubSpot", "autocad": "AutoCAD", "jira": "Jira", "rest apis": "REST APIs",
+    "rest": "REST", "golang": "Go", "go": "Go", "devops": "DevOps", "github": "GitHub",
+}
+
+
+def display_skill(skill: str) -> str:
+    key = skill.strip().lower()
+    if key in SKILL_DISPLAY:
+        return SKILL_DISPLAY[key]
+    return skill.strip() if any(ch.isupper() for ch in skill) else " ".join(word.capitalize() for word in key.split())
+
+
 def listing_skills(listing: Listing, candidate_skills: list[str]) -> list[str]:
+    """Skills a listing asks for, written properly (e.g. AWS, FastAPI), one entry per skill."""
     text = f"{listing.title}\n{listing.description}\n{' '.join(listing.tags)}".lower()
-    found = {tag.strip().lower() for tag in listing.tags if tag and len(tag) <= 40}
+    found: dict[str, str] = {}
+    for tag in listing.tags:
+        if tag and len(tag) <= 40:
+            found.setdefault(tag.strip().lower(), display_skill(tag))
     for skill in [*candidate_skills, *COMMON_SKILLS]:
         if len(skill) <= 40 and _skill_pattern(skill).search(text):
-            found.add(skill.lower())
-    return sorted(found)
+            found.setdefault(skill.lower(), display_skill(skill))
+    # "rest" + "rest apis" or "react" + "react.js" are one skill: keep the more specific name.
+    redundant = {key for key in found for other in found if other != key and other.startswith((key + " ", key + "."))}
+    return sorted((name for key, name in found.items() if key not in redundant), key=str.lower)
 
 
 def _sync_profile_skills(candidate: Candidate, skills: list[str]) -> None:

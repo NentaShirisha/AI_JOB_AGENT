@@ -56,7 +56,7 @@ class MatchingTests(TestCase):
         self.assertEqual(result["semantic_score"], Decimal("50.00"))
         self.assertEqual(result["overall_score"], Decimal("78.33"))
         self.assertEqual(result["matched_skills"], ["Django", "Python"])
-        self.assertEqual(result["missing_skills"], ["docker"])
+        self.assertEqual(result["missing_skills"], ["Docker"])
 
     @patch("matching.views.calculate_match")
     def test_match_endpoint_persists_and_updates_match(self, calculate_mock):
