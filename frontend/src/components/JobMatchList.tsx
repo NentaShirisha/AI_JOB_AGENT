@@ -112,16 +112,14 @@ export default function JobMatchList({ matches }: { matches: JobMatch[] }) {
                 >
                   {isSaved(match.job) ? "Saved ✓" : "Save"}
                 </button>
-                {match.missing_skills.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setOpenId(openId === match.id ? null : match.id)}
-                    aria-expanded={openId === match.id}
-                    className="btn btn-ghost btn-sm"
-                  >
-                    {openId === match.id ? "Hide tips" : "Improve your fit"}
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={() => setOpenId(openId === match.id ? null : match.id)}
+                  aria-expanded={openId === match.id}
+                  className="btn btn-ghost btn-sm"
+                >
+                  {openId === match.id ? "Hide details" : "Improve your fit"}
+                </button>
               </div>
               {openId === match.id && (
                 <ImproveFit matchId={match.id} onUpdated={(next) => setUpdated((current) => ({ ...current, [next.id]: next }))} />

@@ -54,3 +54,31 @@ class ImproveFitTests(APITestCase):
         self.client.force_authenticate(other)
         self.assertEqual(self.client.get(f"/api/matches/{self.match.id}/improve/").status_code, 404)
         self.assertEqual(self.client.post(f"/api/matches/{self.match.id}/learned/", {"skill": "React"}, format="json").status_code, 404)
+
+    def test_breakdown_explains_score_even_with_no_missing_skills(self):
+        for skill in ("React", "SQL", "Docker"):
+            CandidateSkill.objects.create(candidate=self.candidate, skill=skill)
+        preference = JobPreference.objects.get(candidate=self.candidate)
+        preference.preferred_locations = ["Hyderabad"]
+        preference.save()
+        self.job.location = "Bangalore"
+        self.job.experience_required = "3+ years"
+        self.job.save()
+        self.candidate.years_of_experience = Decimal("1.0")
+        self.candidate.save()
+        result = calculate_match(self.candidate, self.job, preference, semantic_scorer=lambda *_: Decimal("60"))
+        JobMatch.objects.filter(pk=self.match.pk).update(**result)
+
+        data = self.client.get(f"/api/matches/{self.match.id}/improve/").data
+        self.assertEqual(data["missing"], [])
+        factors = {item["key"]: item for item in data["factors"]}
+        self.assertEqual(set(factors), {"skill_score", "experience_score", "location_score", "salary_score", "semantic_score"})
+        self.assertEqual(factors["skill_score"]["points_lost"], Decimal("0.0"))
+        self.assertEqual(factors["location_score"]["points_lost"], Decimal("15.0"))  # 15% weight, scored 0
+        self.assertIn("Bangalore", factors["location_score"]["tip"])
+        self.assertIn("Hyderabad", factors["location_score"]["tip"])
+        self.assertIn("3 years", factors["experience_score"]["tip"])
+        self.assertIn("1 year", factors["experience_score"]["tip"])
+        self.assertEqual(factors["semantic_score"]["points_lost"], Decimal("8.0"))  # 20% x (100 - 60)
+        lost = [item["points_lost"] for item in data["factors"]]
+        self.assertEqual(lost, sorted(lost, reverse=True))  # biggest gap first

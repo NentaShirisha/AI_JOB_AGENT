@@ -12,9 +12,9 @@ from candidates.models import Candidate, CandidateSkill
 from jobs.models import Job, JobPreference
 
 from .exceptions import SemanticModelUnavailable
-from .learning import learning_resources
+from .improve import improve_payload
 from .models import JobMatch
-from .scoring import calculate_match, skill_gain
+from .scoring import calculate_match
 from .serializers import JobMatchSerializer
 
 logger = logging.getLogger(__name__)
@@ -100,16 +100,6 @@ class RecommendedJobsView(JobMatchListView):
         return queryset
 
 
-def _improve_payload(match: JobMatch) -> dict:
-    gain = skill_gain(match.job)
-    missing = [
-        {"skill": skill, "gain": gain, "resources": learning_resources(skill)}
-        for skill in match.missing_skills
-    ]
-    potential = min(Decimal("100"), match.overall_score + gain * len(missing))
-    return {"match_id": match.id, "current_score": match.overall_score, "potential_score": potential, "missing": missing}
-
-
 class MatchImproveView(APIView):
     """GET: missing skills for a job, how much each raises the fit, and where to learn it."""
 
@@ -119,7 +109,7 @@ class MatchImproveView(APIView):
         match = JobMatch.objects.select_related("job").filter(pk=pk, candidate__user=request.user).first()
         if match is None:
             return Response({"detail": "Match not found."}, status=status.HTTP_404_NOT_FOUND)
-        return Response(_improve_payload(match))
+        return Response(improve_payload(match))
 
 
 class MatchLearnedSkillView(APIView):
@@ -145,4 +135,4 @@ class MatchLearnedSkillView(APIView):
         for field, value in result.items():
             setattr(match, field, value)
         match.save()
-        return Response({"match": JobMatchSerializer(match).data, "improve": _improve_payload(match)})
+        return Response({"match": JobMatchSerializer(match).data, "improve": improve_payload(match)})

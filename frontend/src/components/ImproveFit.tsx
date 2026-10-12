@@ -35,19 +35,48 @@ export default function ImproveFit({ matchId, onUpdated }: { matchId: number; on
   if (error && !info) return <p className="notice notice-error mt-4">{error}</p>;
   if (!info) return <p className="mt-4 text-sm text-muted">Loading suggestions…</p>;
 
+  const holdingBack = info.factors.filter((factor) => Number(factor.points_lost) > 0);
+
   return (
-    <div className="mt-4 rounded border border-line bg-paper/60 p-4">
-      {info.missing.length === 0 ? (
-        <p className="text-sm">You already have every skill this job lists.</p>
-      ) : (
-        <>
+    <div className="mt-4 space-y-4 rounded border border-line bg-paper/60 p-4">
+      <div>
+        <p className="text-sm">
+          {holdingBack.length === 0 ? (
+            <>This is a <strong>{Math.round(Number(info.current_score))}%</strong> fit, nothing is holding it back.</>
+          ) : (
+            <>How your <strong>{Math.round(Number(info.current_score))}%</strong> fit is made up, biggest gap first:</>
+          )}
+        </p>
+        <ul className="mt-3 space-y-2.5">
+          {info.factors.map((factor) => {
+            const score = Math.round(Number(factor.score));
+            const lost = Number(factor.points_lost);
+            return (
+              <li key={factor.key} className="text-sm">
+                <div className="grid grid-cols-[7.5rem_1fr_auto] items-center gap-3">
+                  <span className="text-muted">{factor.label}</span>
+                  <span className="h-1.5 rounded-full bg-subtle">
+                    <span className={`block h-1.5 rounded-full ${score >= 100 ? "bg-accent" : "bg-accent/60"}`} style={{ width: `${score}%` }} />
+                  </span>
+                  <span className="w-20 text-right text-xs tabular-nums text-muted">
+                    {lost > 0 ? `−${points(factor.points_lost)} pts` : "full marks"}
+                  </span>
+                </div>
+                {factor.tip && <p className="mt-1 text-[13px] text-muted sm:pl-[8.25rem]">{factor.tip}</p>}
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+
+      {info.missing.length > 0 ? (
+        <div className="border-t border-line pt-4">
           <p className="text-sm">
-            Learn these to raise your fit from <strong>{Math.round(Number(info.current_score))}%</strong> to up to{" "}
-            <strong>{Math.round(Number(info.potential_score))}%</strong>.
+            Learn these skills to raise your fit to up to <strong>{Math.round(Number(info.potential_score))}%</strong>:
           </p>
-          <ul className="mt-3 divide-y divide-line">
+          <ul className="mt-2 divide-y divide-line">
             {info.missing.map((item) => (
-              <li key={item.skill} className="py-3 first:pt-1 last:pb-0">
+              <li key={item.skill} className="py-3 last:pb-0">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <p className="text-sm font-medium">
                     {item.skill} <span className="font-normal text-accent">+{points(item.gain)}% fit</span>
@@ -67,10 +96,12 @@ export default function ImproveFit({ matchId, onUpdated }: { matchId: number; on
               </li>
             ))}
           </ul>
-        </>
+        </div>
+      ) : (
+        <p className="border-t border-line pt-4 text-sm text-muted">You already have every skill this job lists.</p>
       )}
-      {message && <p className="notice notice-success mt-3">{message}</p>}
-      {error && <p className="notice notice-error mt-3">{error}</p>}
+      {message && <p className="notice notice-success">{message}</p>}
+      {error && <p className="notice notice-error">{error}</p>}
     </div>
   );
 }

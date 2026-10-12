@@ -192,6 +192,7 @@ export interface ImproveInfo {
   current_score: string;
   potential_score: string;
   missing: { skill: string; gain: string; resources: LearningResource[] }[];
+  factors: { key: string; label: string; score: string; weight: number; points_lost: string; tip: string }[];
 }
 
 /** Missing skills for a job, how much each would raise the fit, and where to learn them. */
