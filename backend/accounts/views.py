@@ -1,5 +1,6 @@
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.db import transaction
 from rest_framework import generics, permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -48,6 +49,26 @@ class LoginView(TokenObtainPairView):
 class MeView(APIView):
     def get(self, request):
         return Response(UserSerializer(request.user).data)
+
+    def delete(self, request):
+        """Delete the account and everything in it. The user must type DELETE to confirm."""
+        if str(request.data.get("confirm", "")).strip() != "DELETE":
+            return Response({"detail": "Type DELETE to confirm."}, status=status.HTTP_400_BAD_REQUEST)
+        delete_account(request.user)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+def delete_account(user) -> None:
+    from jobs.models import Job
+    from resumes.models import Resume
+
+    files = [resume.file for resume in Resume.objects.filter(candidate__user=user) if resume.file]
+    with transaction.atomic():
+        # Jobs the user added by hand would otherwise become visible to everyone (created_by -> NULL).
+        Job.objects.filter(created_by=user).delete()
+        user.delete()  # cascades: Google link, profile, resumes, matches, saved jobs, applications
+    for file in files:
+        file.delete(save=False)
 
 
 class GoogleSignInView(APIView):

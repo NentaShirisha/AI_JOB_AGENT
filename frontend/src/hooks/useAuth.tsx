@@ -9,6 +9,7 @@ import {
 } from "react";
 import {
   clearTokens,
+  deleteAccount as deleteAccountRequest,
   fetchMe,
   googleSignIn,
   hasStoredSession,
@@ -27,6 +28,7 @@ interface AuthContextValue {
   register: (payload: RegisterPayload) => Promise<void>;
   loginWithGoogle: (accessToken: string) => Promise<void>;
   logout: () => void;
+  deleteAccount: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -79,9 +81,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
   }, []);
 
+  const deleteAccount = useCallback(async () => {
+    await deleteAccountRequest();
+    logout();
+  }, [logout]);
+
   const value = useMemo(
-    () => ({ user, loading, login, register, loginWithGoogle, logout }),
-    [user, loading, login, register, loginWithGoogle, logout],
+    () => ({ user, loading, login, register, loginWithGoogle, logout, deleteAccount }),
+    [user, loading, login, register, loginWithGoogle, logout, deleteAccount],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -37,6 +37,14 @@ export async function fetchMe(): Promise<User> {
   return apiRequest<User>("/auth/me/");
 }
 
+/** Permanently delete the signed-in account and all its data. */
+export async function deleteAccount(): Promise<void> {
+  await apiRequest<null>("/auth/me/", {
+    method: "DELETE",
+    body: JSON.stringify({ confirm: "DELETE" }),
+  });
+}
+
 export function storeTokens(tokens: AuthTokens) {
   localStorage.setItem("access_token", tokens.access);
   localStorage.setItem("refresh_token", tokens.refresh);

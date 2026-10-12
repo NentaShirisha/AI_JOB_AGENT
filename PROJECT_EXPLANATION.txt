@@ -1,493 +1,1195 @@
 ===============================================================================
-  JOBWAYFINDER - AI JOB AGENT - HOW IT WAS BUILT (complete explanation)
-  "JobWayFinder: find jobs that fit, apply with a tailored CV"
+  JOBWAYFINDER - AI JOB AGENT
+  "Find jobs that fit, apply with a tailored CV"
+  Complete project explanation: what it does, the tech stack, and how every
+  part works
 ===============================================================================
 
-Use this file to explain the project in an interview, a demo, or a review.
-Section 1 is the 30-second pitch. Sections 2-11 go deeper, one topic each.
-Section 12 has questions people usually ask, with answers.
+Live app:   https://ai-job-agent-lyart.vercel.app
+API:        https://jobagent-api-gwp6.onrender.com   (health: /api/health/)
+Code:       https://github.com/NentaShirisha/AI_JOB_AGENT
+
+HOW TO USE THIS FILE
+  Section 1 is the 30-second pitch you can say out loud.
+  Sections 2-5 give the big picture: the problem, features, tech stack and
+  architecture.
+  Sections 6-15 explain each part in depth, in the order a user meets them.
+  Sections 16-19 cover deployment, testing, challenges and next steps.
+  Section 20 lists interview questions with ready answers.
+
+CONTENTS
+   1. The 30-second pitch
+   2. The problem it solves
+   3. Features at a glance
+   4. Tech stack (every tool, and why it was chosen)
+   5. Architecture: how the pieces talk to each other
+   6. Project folder structure
+   7. Database design (all tables)
+   8. Accounts, sign-in and Sign in with Google
+   9. Resume upload, text extraction and AI parsing
+  10. The AI layer (Ollama, Groq, Gemini and the fallback chain)
+  11. Live job search across job portals
+  12. Match score: how a job is scored against the resume
+  13. Recommended jobs, saved jobs, and "Improve your skills"
+  14. Application preparation: cover letter, answers and tailored CV
+  15. Application tracking and analytics
+  16. Frontend: pages, design system, and how it calls the API
+  17. Security and privacy
+  18. Deployment: Vercel + Render + Neon
+  19. Testing, and how to run it locally
+  20. Problems I faced and how I solved them
+  21. What I would build next
+  22. Interview questions with answers
+  23. All API endpoints (reference)
 
 
 -------------------------------------------------------------------------------
 1. THE 30-SECOND PITCH
 -------------------------------------------------------------------------------
 
-"I built JobWayFinder, an AI job agent that helps a candidate find their way
-to the right job. The tagline is 'find jobs that fit, apply with a tailored
-CV'. You upload your resume, a local AI model (Ollama, running on my own machine) reads it and turns
-it into a structured profile: name, roles, skills, experience, education.
-The agent then searches live job openings from several job sources - including
-postings from LinkedIn, Indeed, Naukri and company career sites - filtered by
-role, location and how recently the job was posted. Every job is scored
-against the resume so the best fits come first, with matched and missing
-skills shown. For any job, the AI drafts a cover letter, a CV tailored to that job, and
-answers to application questions using only facts from the resume, and the
-candidate a tailored CV (PDF/Word) and tracks every application from
-'saved' to 'selected'. The AI part runs locally,
-so there are no paid LLM costs and the resume never leaves the computer."
+"I built JobWayFinder, an AI job agent. You sign in with email or Google and
+upload your resume. An AI model reads the resume and turns it into a
+structured profile: roles, skills, experience and education. The app then
+searches live job openings from several job sources at once, including
+postings that come from LinkedIn, Indeed, Naukri and company career sites.
+You can filter by role, location and how recently the job was posted.
+Every job gets a match score against your resume, with matched and missing
+skills shown, plus learning links for each skill. For any job, the AI drafts
+a cover letter, answers to application questions, and a CV tailored to that
+job that you can download as PDF or Word. It never invents facts that aren't
+in your resume. You review everything before applying, and you track each
+application from 'saved' to 'selected'.
+
+It's a React + TypeScript frontend on Vercel and a Django REST API on Render
+with a Neon PostgreSQL database. The AI is Groq with Gemini as a backup in
+production, and a local Ollama model during development."
 
 
 -------------------------------------------------------------------------------
 2. THE PROBLEM IT SOLVES
 -------------------------------------------------------------------------------
 
-Job seekers lose time on four things:
+Job seekers lose time on five things:
   1. Searching many portals separately (LinkedIn, Naukri, Indeed, ...).
   2. Working out which jobs actually fit their skills.
-  3. Writing a new cover letter / answers for every application.
-  4. Keeping track of where they applied and what stage each one is at.
+  3. Rewriting the CV and cover letter for every application.
+  4. Knowing which skills they are missing for a role, and where to learn them.
+  5. Keeping track of where they applied and what stage each one is at.
 
-The agent covers all four in one place:
-  Resume -> Profile -> Live job search -> Match score -> AI application draft
-  -> Human review & approval -> Manual submission -> Tracking & analytics.
+JobWayFinder handles all five in one flow:
 
-
--------------------------------------------------------------------------------
-3. TECHNOLOGY STACK (and why each was chosen)
--------------------------------------------------------------------------------
-
-BACKEND
-  - Python 3.13
-  - Django 6.1          Web framework: models, database, admin, security.
-  - Django REST Framework 3.18
-                        Builds the JSON REST API the frontend calls.
-  - SimpleJWT           Login with JSON Web Tokens (access + refresh tokens).
-  - django-cors-headers Lets the React app (port 5173) call the API (port 8000).
-  - SQLite              Default database (zero setup). PostgreSQL is supported
-                        by setting DATABASE_URL in .env.
-  - Celery 5.6 + Redis  Background jobs (job matching, long AI tasks) so the
-                        web request does not wait. Redis is the message queue.
-
-AI / MACHINE LEARNING (all local, free)
-  - Ollama + qwen3 (8B) Local large language model. Reads resume text and
-                        returns structured JSON; drafts cover letters/answers.
-  - Sentence Transformers (all-MiniLM-L6-v2)
-                        Turns resume and job text into vectors (embeddings) to
-                        measure how similar they are in meaning.
-  - TF-IDF fallback     My own dependency-free text similarity, used when the
-                        embedding model cannot load (see section 10).
-  - jsonschema          Validates the JSON the AI returns.
-
-DOCUMENT PROCESSING
-  - PyMuPDF (fitz)      Extracts text from PDF resumes.
-  - python-docx         Extracts text (including tables/headings) from DOCX.
-
-FRONTEND
-  - React 18 + TypeScript   UI components with type safety.
-  - Vite 5                  Dev server and build tool; proxies /api to Django.
-  - Tailwind CSS 3          Styling, including dark mode.
-  - React Router 6          Page navigation and protected (logged-in) routes.
-  - Design system           Colours are CSS variables (light + dark theme)
-                            mapped into Tailwind; shared classes for buttons,
-                            inputs, cards and notices; IBM Plex Sans for text,
-                            Source Serif 4 for headings. Every page is
-                            responsive and checked at phone width.
-
-JOB DATA SOURCES (live APIs)
-  - JSearch (RapidAPI)  Google-for-Jobs data: LinkedIn, Indeed, Glassdoor,
-                        Shine, company career sites. Free plan.
-  - Adzuna API          Large job aggregator, strong India coverage. Free key.
-  - Jooble API          Aggregator (Naukri, Indeed, Monster, ...). Free key.
-  - Himalayas, Jobicy, RemoteOK, Remotive
-                        Free public remote-job APIs, no key needed.
-
-OTHER
-  - Playwright          Opens an approved job listing in a visible browser for
-                        the user to submit manually (no auto-submit).
-  - python-dotenv       Reads secrets/config from the .env file.
+  Resume -> AI profile -> Live job search -> Match score + skill gaps
+  -> AI cover letter, answers and tailored CV -> Human review
+  -> Apply on the job site -> Track status -> Analytics
 
 
 -------------------------------------------------------------------------------
-4. ARCHITECTURE (how the pieces talk to each other)
+3. FEATURES AT A GLANCE
 -------------------------------------------------------------------------------
 
-   [ Browser: React app ]  http://localhost:5173
-            |
-            |  /api/...  (Vite proxy, JWT in Authorization header)
-            v
-   [ Django REST API ]     http://127.0.0.1:8000
-      |        |        \
-      |        |         \--> [ Ollama ] localhost:11434 (qwen3 model)
-      |        |
-      |        +--> [ Job APIs ] JSearch, Adzuna, Jooble, Himalayas, ...
-      |
-      +--> [ SQLite database ]
-      |
-      +--> [ Redis ] --> [ Celery worker ] (background matching tasks)
+  ACCOUNTS
+    - Register / sign in with username + password.
+    - "Sign in with Google" / "Sign up with Google".
+    - You stay signed in for 30 days: tokens renew automatically while you
+      use the app.
 
-Backend is split into Django "apps", one per responsibility:
-  accounts      Register, login, JWT tokens, current user.
-  candidates    Candidate profile, skills, experience, education.
-  resumes       Upload, text extraction, Ollama parsing, "find jobs for resume".
-  ai            Ollama client, resume parser, application generator.
-  jobs          Job model, preferences, live job search (providers.py),
-                ranking (resume_jobs.py), Greenhouse/Lever import.
-  matching      Match scoring engine, JobMatch model, recommendations.
-  applications  Application drafts, questions/answers, status tracking.
-  automation    Playwright: open listing for manual submission.
-  analytics     Pipeline counts, response/interview rates.
+  RESUME
+    - Upload a PDF or DOCX (max 10 MB). Every upload is kept as a new
+      version.
+    - Text is extracted, then the AI turns it into a structured profile.
+    - The profile auto-fills: name, contact, location, current role, skills,
+      experience, education, total years of experience.
+    - "Find jobs for this resume". The results are saved, so they're still
+      there when you come back later.
+
+  JOB SEARCH ("Find jobs")
+    - Search by keyword + location.
+    - Date posted: 24 hours / 3 days / week / month / any time.
+    - Sort by best match or newest. Option for remote only.
+    - Searches 7 live job sources at the same time.
+    - Only relevant titles are shown: "Finance Analyst" won't return
+      "Procurement Analyst".
+    - One-click links to the same search on LinkedIn, Naukri, Indeed and
+      Glassdoor, with the same keyword, location and date filter.
+
+  MATCHING
+    - Match % for every job (skills, experience, location, salary, meaning).
+    - Matched skills (green) and missing skills (amber).
+    - "Improve your skills" on every job: links to freeCodeCamp, YouTube,
+      Coursera, Udemy and LinkedIn Learning for each skill.
+    - "Recommended" page: your best matches.
+    - "Saved jobs": only the jobs you bookmarked.
+
+  APPLYING
+    - The AI writes a cover letter and answers to the application's
+      questions.
+    - The AI writes a tailored CV for each job. You edit it on screen and
+      download it as PDF or Word (ATS-friendly).
+    - You review, edit and approve. Nothing is ever submitted automatically.
+    - Statuses: Saved -> Preparing -> Ready for review -> Approved ->
+      Applied -> Under review -> Interview -> Rejected / Selected.
+
+  ANALYTICS
+    - Number of jobs, matches and applications, plus applications per
+      stage, response rate and interview rate.
+
+  OTHER
+    - Light and dark theme. Works on phone, tablet and desktop.
+    - Friendly error messages. Internal errors, raw HTML error pages, and
+      provider or key names are never shown to users.
 
 
 -------------------------------------------------------------------------------
-5. STEP-BY-STEP: WHAT HAPPENS WHEN A USER UPLOADS A RESUME
+4. TECH STACK (every tool, and why it was chosen)
+-------------------------------------------------------------------------------
+
+4.1 BACKEND (Python)
+  Python 3.13
+      Main backend language. It has the best ecosystem for AI and
+      text-processing work.
+  Django 6.1
+      Web framework. It provides the ORM (Python classes become database
+      tables), migrations, the admin panel, password hashing and security
+      middleware out of the box.
+  Django REST Framework (DRF) 3.x
+      Turns Django into a JSON REST API. It provides serializers (validate
+      input and convert models to JSON), generic views, pagination,
+      permissions and throttling.
+  djangorestframework-simplejwt
+      Login with JWT (JSON Web Tokens): a short-lived access token (12 h)
+      plus a refresh token (30 days, rotated, old ones blacklisted).
+  django-cors-headers
+      Lets the frontend on a different domain (Vercel / localhost:5173) call
+      the API (Render / localhost:8000).
+  argon2-cffi
+      Argon2id password hashing, the winner of the Password Hashing
+      Competition and recommended by OWASP.
+  google-auth[requests] + requests
+      Verifies Google sign-in tokens with Google's servers.
+  Celery 5 + Redis
+      Background task queue for slow work (AI parsing, matching), so a web
+      request doesn't have to wait. In production on the free plan it runs
+      "eager" (inline), so no paid worker is needed.
+  python-dotenv
+      Loads configuration and secrets from the .env file.
+  gunicorn
+      Production WSGI server that runs Django on Render (2 workers).
+  whitenoise
+      Serves Django's static files (admin CSS/JS) directly from gunicorn.
+  psycopg2-binary
+      PostgreSQL driver for the Neon database.
+  django-storages[s3]
+      Optional: stores uploaded resumes in S3-compatible storage
+      (Cloudflare R2, Supabase, AWS) when it's configured.
+  jsonschema
+      Validates the JSON the AI returns against a strict schema.
+
+4.2 DOCUMENT PROCESSING
+  PyMuPDF (fitz)
+      Extracts text from PDF resumes. It also renders the tailored CV to
+      PDF (HTML -> PDF using its "Story" API).
+  python-docx
+      Reads DOCX resumes (paragraphs, headings and table cells) and writes
+      the tailored CV as a Word file.
+
+4.3 AI / MACHINE LEARNING
+  Groq API (model qwen/qwen3.8-27b)
+      Main AI in production. It's very fast (LPU hardware), has a free tier,
+      an OpenAI-compatible API, and a JSON mode.
+  Google Gemini API (gemini-2.5-flash)
+      Automatic backup: if Groq fails or is rate-limited, the same request
+      goes to Gemini.
+  Ollama + qwen3 (8B)
+      Local AI used during development: free, offline, and the resume never
+      leaves the laptop.
+  Sentence Transformers (all-MiniLM-L6-v2)
+      Embedding model for "semantic similarity" between the resume and a
+      job (local development).
+  TF-IDF + cosine similarity (my own pure-Python implementation)
+      Used when embeddings can't load: in production (no PyTorch on the
+      free server) and on my Windows machine where scipy was blocked.
+
+4.4 FRONTEND
+  React 18
+      UI library: components, hooks, state.
+  TypeScript 5
+      Static types, so mistakes such as wrong API fields are caught at
+      build time.
+  Vite 5
+      Very fast dev server and production bundler. Locally it proxies /api
+      to Django.
+  React Router 6
+      Page navigation, plus protected routes that require login.
+  Tailwind CSS 3
+      Utility-first CSS. Colours come from CSS variables, so light and dark
+      mode are just two sets of values.
+  Fonts
+      IBM Plex Sans (body text) and Source Serif 4 (headings), for a clean,
+      editorial look rather than a generic template.
+  Google Identity Services
+      Google's official script for the "Sign in with Google" popup.
+
+4.5 JOB DATA SOURCES (all live APIs, free tiers)
+  JSearch (RapidAPI)
+      Google for Jobs data: LinkedIn, Indeed, Glassdoor, Naukri and company
+      career sites.
+  Adzuna
+      Large job aggregator with strong India coverage.
+  Jooble
+      Aggregator covering Naukri, Indeed, Monster and others.
+  Himalayas, Jobicy, RemoteOK, Remotive
+      Free remote-job APIs; no key needed.
+
+4.6 HOSTING / DEVOPS
+  Vercel
+      Hosts the React frontend (static files on a global CDN). It deploys
+      automatically on every push to GitHub.
+  Render
+      Hosts the Django API (free web service). Configured by render.yaml
+      ("infrastructure as code"). It also deploys automatically on push.
+  Neon
+      Serverless PostgreSQL database (free tier), where all accounts and
+      data are stored permanently.
+  GitHub
+      Source control. A push to main triggers both deployments.
+  Google Cloud Console
+      Holds the OAuth client for Sign in with Google.
+
+4.7 TESTING / TOOLS
+  Django test runner
+      95 automated backend tests.
+  tsc (TypeScript compiler) + vite build
+      Frontend type-check and production build.
+  Playwright (local only)
+      Opens an approved job listing in a visible browser so the user can
+      submit it themselves.
+
+
+-------------------------------------------------------------------------------
+5. ARCHITECTURE: HOW THE PIECES TALK TO EACH OTHER
+-------------------------------------------------------------------------------
+
+PRODUCTION
+
+   [ User's browser ]
+          |
+          |  loads the website (HTML/JS/CSS)
+          v
+   [ Vercel CDN ]  React single-page app (frontend/dist)
+          |
+          |  HTTPS JSON calls to https://jobagent-api-...onrender.com/api/...
+          |  Header: Authorization: Bearer <JWT access token>
+          v
+   [ Render: gunicorn + Django REST API ]
+      |            |                 |                    |
+      v            v                 v                    v
+   [ Neon     [ Groq AI ]       [ Job APIs ]        [ Google ]
+   Postgres ]  (fallback:        JSearch, Adzuna,    verifies
+   all data    Gemini)           Jooble, Himalayas,  sign-in
+                                 Jobicy, RemoteOK,   tokens
+                                 Remotive
+
+LOCAL DEVELOPMENT
+
+   Browser -> http://localhost:5173 (Vite dev server)
+           -> Vite proxies /api to http://127.0.0.1:8000 (Django runserver)
+           -> SQLite database file, Ollama on localhost:11434, optional
+              Redis + Celery worker for background tasks.
+
+WHY A SEPARATE FRONTEND AND BACKEND?
+  - The backend is a reusable JSON API: a mobile app could use it later.
+  - The frontend is a fast single-page app that can be hosted cheaply on a
+    CDN.
+  - Each can be deployed and scaled independently.
+
+THE ONE-LINE CONFIG THAT CONNECTS THEM
+  The frontend reads VITE_API_BASE_URL at build time (set in Vercel). If
+  it's empty (locally), calls go to /api and Vite proxies them to Django.
+
+
+-------------------------------------------------------------------------------
+6. PROJECT FOLDER STRUCTURE
+-------------------------------------------------------------------------------
+
+jobagent/
+  .env                  Secrets and config (git-ignored, never committed)
+  .env.example          Template showing which settings exist (no values)
+  requirements.txt      Full Python dependencies (local development)
+  render.yaml           Render deployment blueprint
+  README.md, PROJECT_EXPLANATION.txt
+
+  backend/              Django project
+    config/             settings.py, urls.py, celery.py, wsgi/asgi
+    common/             HealthCheckMiddleware (/api/health/)
+    accounts/           Register, login, JWT, Google sign-in, Argon2 hasher
+    candidates/         Candidate profile, skills, experience, education
+    resumes/            Upload, validation, text extraction, parse, saved
+                        search results
+    ai/                 llm.py (Groq/Gemini/Ollama + fallback),
+                        resume_parser.py, resume_schema.py,
+                        application_generator.py, cv_generator.py
+    jobs/               Job, JobPreference, SavedJob models;
+                        providers.py (live search);
+                        resume_jobs.py (search + rank + store);
+                        similar.py; discovery.py (Greenhouse/Lever import)
+    matching/           scoring.py (match score), JobMatch model,
+                        recommendations, learning.py (learning links)
+    applications/       Application + questions, AI preparation, CV export
+                        (PDF/DOCX), approval
+    automation/         Playwright "open the listing" assistant (local only)
+    analytics/          Pipeline statistics
+    requirements-deploy.txt   Smaller dependency list for the free server
+
+  frontend/             React + TypeScript app
+    index.html          Page shell (title, fonts)
+    vercel.json         Vercel build + SPA rewrite (all routes ->
+                        index.html)
+    vite.config.ts      Dev server + /api proxy
+    tailwind.config.js  Design tokens mapped to CSS variables
+    src/
+      main.tsx          Entry: ThemeProvider -> AuthProvider -> Router
+                        -> App
+      App.tsx           All routes
+      index.css         Design system: colour tokens (light/dark),
+                        buttons, inputs, cards, notices
+      layouts/AppLayout.tsx    Sidebar/top navigation for signed-in pages
+      components/       AuthShell, GoogleButton, JobFilters, JobMatchList,
+                        ImproveFit, CVEditor, PageHeader, StatCard,
+                        ProtectedRoute
+      pages/            Login, Register, Dashboard, ResumeUpload,
+                        JobSearch, Jobs (saved), RecommendedJobs,
+                        Applications, ApplicationReview, Analytics,
+                        CandidateProfile, JobPreferences
+      hooks/            useAuth (session), useTheme (light/dark),
+                        useSavedJobs (shared saved-job store), useSlowNotice
+      services/         api.ts (fetch wrapper + token refresh) and one
+                        service per area: auth, candidate, resume, job,
+                        application, analytics
+
+Each Django "app" owns one responsibility (models + serializers + views +
+urls + tests). That keeps the code easy to find and test.
+
+
+-------------------------------------------------------------------------------
+7. DATABASE DESIGN (all tables)
+-------------------------------------------------------------------------------
+
+User (Django built-in)        username, email, password hash, names
+GoogleAccount                 user (1-1), sub (Google's permanent account
+                              id, unique), email
+Candidate                     user (1-1), full_name, email, phone,
+                              location, LinkedIn/GitHub/portfolio URLs,
+                              years_of_experience, current designation and
+                              company. Created automatically when a user
+                              registers (Django signal).
+  CandidateSkill              skill, category (technical/soft/tool/other),
+                              proficiency
+  Experience                  company, designation, start/end date,
+                              description, technologies
+  Education                   degree, institution, specialization,
+                              start/end year
+Resume                        candidate, file, original_filename, version,
+                              extracted_text, parsed_data (JSON from the
+                              AI), parse_status (not_started / parsing /
+                              parsed / failed), parse_error, warnings,
+                              last_job_search (JSON: the saved "jobs for
+                              this resume" results)
+JobPreference                 preferred roles, locations, remote
+                              preference, salary range, experience range,
+                              preferred skills, excluded companies
+Job                           title, company, description, location,
+                              salary min/max, experience_required, remote,
+                              url, source, provider (e.g. "JSearch"),
+                              publisher (e.g. "LinkedIn"), posted_at,
+                              skills (JSON), created_by
+SavedJob                      user + job (unique pair), created_at: the
+                              user's bookmarks
+JobMatch                      candidate + job, skill / experience /
+                              location / salary / semantic scores,
+                              overall_score, explanation, matched_skills,
+                              missing_skills
+Application                   candidate, job, resume_version, status,
+                              cover_letter, preparation_data (JSON:
+                              tailored CV, suggestions, ...),
+                              preparation_error, applied_at, notes
+  ApplicationQuestion         question, generated_answer,
+                              candidate_answer, approved
+
+JSON fields store flexible data (parsed resume, skills, CV) while the core
+data stays relational. Every query is filtered by the logged-in user.
+
+
+-------------------------------------------------------------------------------
+8. ACCOUNTS, SIGN-IN AND SIGN IN WITH GOOGLE
+-------------------------------------------------------------------------------
+
+8.1 EMAIL / PASSWORD
+  Register  POST /api/auth/register/
+     The password goes through Django's validators (minimum length, not
+     common, not all numbers, not too similar to the username). It's hashed
+     with Argon2id. The response already contains the access token, refresh
+     token and user, so the browser doesn't need a second login request.
+  Login     POST /api/auth/login/  -> {access, refresh, user}
+
+8.2 JWT TOKENS (how "staying signed in" works)
+  - Access token: valid 12 hours. Sent on every request as
+    "Authorization: Bearer <token>".
+  - Refresh token: valid 30 days. When the API answers 401 (expired), the
+    frontend (services/api.ts) quietly calls /api/auth/refresh/, saves the
+    new tokens and repeats the original request once. Several requests
+    failing at the same moment share ONE refresh call.
+  - Refresh tokens rotate (each use gives a new one) and old ones are
+    blacklisted, so a stolen old token can't be reused.
+
+8.3 WHY ARGON2id (and the "slow login" fix)
+  Login and sign-up used to take several seconds on the free server. Django
+  hashed passwords with PBKDF2 at 1.2 million iterations, which is very
+  slow on a small CPU. I switched to Argon2id with OWASP's recommended
+  minimum settings (19 MiB memory, 2 passes, 1 lane). It's both fast and
+  secure. Old PBKDF2 hashes still work and are upgraded automatically the
+  next time the user signs in.
+
+8.4 SIGN IN WITH GOOGLE
+  Setup: an OAuth "Web application" client in Google Cloud Console, with
+  the authorised origins http://localhost:5173 and the Vercel URL. The
+  client ID is public (it isn't a secret). It's stored on the server, and
+  the frontend fetches it from GET /api/auth/google/. If it isn't
+  configured, the button simply doesn't appear.
+
+  Flow:
+   1. The user clicks our own plain "Sign in with Google" button. (Google's
+      ready-made button showed the person's name and email, so I built a
+      custom one.)
+   2. Google Identity Services opens Google's account chooser popup.
+   3. Google returns an OAuth access token to the page.
+   4. The page sends it to POST /api/auth/google/.
+   5. The backend checks it WITH GOOGLE:
+        - tokeninfo endpoint: the token is valid AND was issued to OUR
+          client ID ("aud" check). This stops a token made for some other
+          app from being replayed against ours.
+        - userinfo endpoint: name, email, "email verified".
+        - It rejects unverified emails.
+   6. Find or create the user:
+        - same Google account (sub) seen before -> the same user
+        - else an existing user with the same verified email -> link it
+        - else create a new user with an unusable password (Google-only
+          sign-in)
+   7. It returns the same {access, refresh, user} as a normal login.
+  The backend also still accepts Google ID tokens (the "credential" field),
+  verified with Google's public keys through the google-auth library.
+
+
+-------------------------------------------------------------------------------
+9. RESUME UPLOAD, TEXT EXTRACTION AND AI PARSING
 -------------------------------------------------------------------------------
 
 Page: Resume -> choose file -> "Upload & find jobs"
 
-STEP 1 - Upload and validate  (POST /api/resumes/upload/)
-  - Only .pdf / .docx, max 10 MB. File type is checked, not just the name.
+STEP 1 - Upload and validate        POST /api/resumes/upload/
+  - Only .pdf and .docx files, max 10 MB. The real file content is checked,
+    not just the extension, and the filename is sanitised.
   - Each upload is saved as a new version (v1, v2, ...).
+  - Files are private: they're served only through
+    /api/resumes/{id}/file/, which checks that you own the resume. There
+    are no public /media links.
 
-STEP 2 - Extract text (no AI yet)
-  - PDF: PyMuPDF reads the text of every page.
+STEP 2 - Extract text (no AI yet)    resumes/extraction.py
+  - PDF: PyMuPDF reads every page.
   - DOCX: python-docx reads paragraphs, headings and table cells.
-  - Text is cleaned (extra spaces/blank lines removed).
-  - If a PDF has almost no text it is a scanned image -> clear message, it is
-    not sent to the AI.
+  - The text is cleaned (extra spaces and blank lines removed).
+  - Clear errors for corrupted files, empty files and scanned (image-only)
+    PDFs.
 
-STEP 3 - Structure it with Ollama  (POST /api/resumes/{id}/parse/)
-  - The extracted text is sent to the local qwen3 model with a strict prompt:
-    "return ONLY JSON in this shape; never invent anything; missing = null/[]".
-  - Ollama's JSON mode is used ("format": "json"), thinking is disabled,
-    context window raised to 8192 tokens so long resumes are not cut off.
-  - The answer is validated against a JSON Schema. If invalid, the model is
-    asked once more with the exact errors (self-correction retry).
-  - Skills like "Languages: Python, Java" are split into single skills
-    ("Python", "Java") so they can be matched against jobs.
-  - The result updates the Candidate profile: name, contact, location,
-    current role, skills, experience, education, years of experience
-    (calculated from job start/end dates).
+STEP 3 - AI structuring              POST /api/resumes/{id}/parse/
+  - The text goes to the AI (section 10) with a strict system prompt:
+    "return ONLY JSON in this exact shape, never invent anything, missing
+    means null or []".
+  - JSON mode is switched on, and temperature is 0.1 (almost
+    deterministic).
+  - The answer is validated against a JSON Schema (ai/resume_schema.py).
+    If it's invalid, the AI is asked ONE more time with the exact
+    validation errors (a self-correction retry).
+  - Grouped skills like "Languages: Python, Java" are split into "Python"
+    and "Java" (ai/resume_parser.py flatten_skills), but commas inside
+    brackets are kept.
+  - resumes/profile_sync.py copies the result into the Candidate profile
+    (name, contact, location, role, skills, experience, education) and
+    calculates total years of experience from the job dates.
 
-STEP 4 - Find similar jobs  (POST /api/resumes/{id}/jobs/)
-  - Search terms are built from the resume: preferred roles, past job titles
-    (cleaned: "Frontend Developer (Part-Time)" -> "Frontend Developer"), and
+STEP 4 - Jobs for this resume        POST /api/resumes/{id}/jobs/
+  - Search terms come from the resume: preferred roles, past job titles
+    (cleaned: "Frontend Developer (Part-Time)" -> "Frontend Developer") and
     top skills.
-  - Location comes from the resume (e.g. "Hyderabad, Telangana, India").
-  - All job sources are searched in parallel (see section 6), then every
-    job is scored against the resume (section 7) and the top 20 are shown.
-
-On a CPU-only laptop step 3 takes a few minutes (8-billion-parameter model);
-on a GPU or with a smaller model (qwen3:4b) it is much faster.
+  - The location comes from the resume.
+  - All job sources are searched in parallel (section 11), every job is
+    scored (section 12), and the top 20 are shown.
+  - The results are SAVED on the resume (last_job_search), so they're
+    still there when the user comes back the next day.
 
 
 -------------------------------------------------------------------------------
-6. STEP-BY-STEP: LIVE JOB SEARCH ("Find jobs" page)
+10. THE AI LAYER (ai/llm.py)
 -------------------------------------------------------------------------------
 
-User enters: job title/keyword, location, Date posted (24 hours / 3 days /
-week / month / any time), Sort by (best match / newest), Remote only.
+One interface, several providers. Every AI client has the same method:
+    generate_json(system_prompt, user_prompt) -> JSON text
+so the resume parser, application writer and CV writer don't care which
+model answers. This is the "strategy" design pattern.
+
+  GroqClient     POST api.groq.com/openai/v1/chat/completions,
+                 response_format = json_object, temperature 0.1, reasoning
+                 turned off for speed.
+  GeminiClient   POST generativelanguage.googleapis.com ... :generateContent,
+                 responseMimeType = application/json. The key is sent in a
+                 header, never in the URL, so it can't leak into logs.
+  OllamaClient   Local model at localhost:11434, JSON mode, context window
+                 8192 tokens, long timeout for CPU-only laptops.
+  FallbackClient Tries each provider in order; the first success wins.
+
+Configuration (.env / Render):
+  AI_PROVIDER=groq            primary model
+  AI_FALLBACK_PROVIDERS=gemini   backups, in order
+A provider without an API key is skipped automatically.
+
+Error handling: technical details (HTTP status, quota, bad key) go to the
+server log only. Users see plain messages like "Things are busy right now.
+Please try again in a minute."
+
+WHY CLOUD AI IN PRODUCTION BUT OLLAMA LOCALLY?
+  The free Render server has no GPU and 512 MB RAM, so it can't run an
+  8-billion-parameter model. Groq and Gemini have free tiers and answer in
+  a couple of seconds. Locally, Ollama costs nothing and keeps the resume
+  on the machine.
+
+
+-------------------------------------------------------------------------------
+11. LIVE JOB SEARCH ACROSS JOB PORTALS (jobs/providers.py)
+-------------------------------------------------------------------------------
+
+The user enters: keyword, location, date posted (1 / 3 / 7 / 30 days /
+any), sort (best match / newest), remote only.
 Request: POST /api/jobs/search/
 
-1. PROVIDER LAYER (jobs/providers.py)
-   - Each source is a "provider" with the same interface:
-       search(query, location, remote_only, max_age_days) -> list of Listing
-   - A provider with an API key turns on automatically when its key is in
-     .env; the UI shows which sources are active.
-   - All providers are called IN PARALLEL with a thread pool, so the search
-     takes about as long as the slowest source, not the sum of all.
-   - If one source fails (down, bad key, quota used), the others still work,
-     and the UI shows a clear warning for that source only.
-   - Each source's different JSON format is normalised into one "Listing"
-     (title, company, description, location, url, posted date, salary,
-     original portal e.g. "LinkedIn").
-   - Responses are cached for 1 hour (cache key is a SHA-256 hash, so API
-     keys never appear in logs) to save the free API quotas.
+11.1 PROVIDER PATTERN
+  Each source is a function with the same shape:
+      search(query, location, remote_only, max_age_days) -> [Listing]
+  Each source's different JSON format is converted into ONE common
+  "Listing": title, company, description, location, url, posted date,
+  salary, provider, publisher (the original portal, e.g. "LinkedIn").
+  A source with a key switches on automatically when its key is set.
 
-2. DATE FILTER
-   - Sent to the source where supported: JSearch date_posted, Adzuna
-     max_days_old, Jooble datecreatedfrom.
-   - Also enforced locally for every listing (sources that cannot filter by
-     date, and undated listings, are removed when a range is chosen).
-   - All dates are converted to UTC so they compare correctly.
+11.2 PARALLEL CALLS
+  All sources are called at the same time with a ThreadPoolExecutor (8
+  workers). The search takes about as long as the SLOWEST source, not the
+  sum of all of them. If one source fails (down, quota used), the others
+  still return results.
 
-3. CLEAN-UP
-   - Duplicates removed (same URL, or same title + company from two sources).
-   - Location preference: jobs in the chosen city/country, or remote roles
-     open worldwide, come first.
+11.3 CACHING
+  Responses are cached for 1 hour (remote feeds for 6 hours) to save free
+  API quotas. The cache key is a SHA-256 hash of the request, so API keys
+  never appear in cache keys or logs.
 
-4. RELEVANCE CHECK (title must fit the search)
-   - The query is split into SUBJECT words and ROLE words.
-     "Strategic Finance Analyst" -> subject: strategic, finance; role: analyst
-   - A job is kept only if its title contains a subject word AND the role.
-   - Light stemming handles variants: finance ~ financial, strategy ~
-     strategic; role synonyms: developer ~ engineer ~ programmer.
-   - Example: "Senior Financial Analyst, FP&A" -> kept;
-              "Procurement Analyst" -> removed (no finance subject).
+11.4 DATE FILTER
+  - Sent to each API where it's supported: JSearch date_posted, Adzuna
+    max_days_old, Jooble datecreatedfrom.
+  - ALSO enforced locally for every listing, because some sources can't
+    filter by date.
+  - All dates are converted to UTC so they compare correctly.
 
-5. RANK AND SAVE
-   - Each job gets a match score against the candidate (section 7).
-   - Top results are saved as Job + JobMatch rows, so they also appear in
-     "Saved jobs", "Recommended" and can be used for applications.
+11.5 RELEVANCE CHECK (the title must fit the search)
+  - The query is split into SUBJECT words and ROLE words.
+      "Strategic Finance Analyst" -> subject: strategic, finance;
+      role: analyst
+  - A job is kept only if its title contains a subject word AND the role.
+  - Light stemming: finance ~ financial, strategy ~ strategic.
+  - Role synonyms: developer ~ engineer ~ programmer.
+      "Senior Financial Analyst, FP&A"  -> kept
+      "Procurement Analyst"             -> removed
 
-6. PORTAL LINKS
-   - LinkedIn, Naukri, Indeed and Glassdoor have no public job API and do
-     not allow scraping. So the app also builds pre-filled search links for
-     them (same keyword, location and date range), e.g.
-     linkedin.com/jobs/search/?keywords=...&location=...&f_TPR=r86400
-   - LinkedIn postings still appear INSIDE the app through JSearch, which
-     gets them legitimately from Google for Jobs.
+11.6 CLEAN-UP
+  - Duplicates removed (same URL, or same title + company from two
+    sources).
+  - Jobs in the chosen city/country, or remote jobs open worldwide, come
+    first.
+  - Tracking parameters (utm_...) are stripped from job links, because one
+    source put our private Adzuna App ID into them.
+  - Broken characters (mojibake) and HTML tags are cleaned out of
+    descriptions.
+
+11.7 RANK AND STORE  (jobs/resume_jobs.py)
+  - Every job gets a match score against the candidate (section 12).
+  - Keyword search order: 50% title relevance to what was typed + 35% fit
+    with the resume + 15% skill overlap, so the role you asked for comes
+    first. "Newest" sorts by posting date instead.
+  - The top results are stored as Job + JobMatch rows, so they can be
+    saved, recommended and used for applications.
+
+11.8 PORTAL LINKS (LinkedIn, Naukri, Indeed, Glassdoor)
+  These portals have no public job API and forbid scraping. So the app:
+  - shows their postings INSIDE the app through JSearch (which gets them
+    legally from Google for Jobs), and
+  - builds pre-filled search links with the same keyword, location and date
+    filter, e.g.
+      linkedin.com/jobs/search/?keywords=...&location=...&f_TPR=r86400
+  The user opens the portal with one click; nothing is scraped.
 
 
 -------------------------------------------------------------------------------
-7. HOW THE MATCH SCORE IS CALCULATED
+12. MATCH SCORE: HOW A JOB IS SCORED AGAINST THE RESUME
 -------------------------------------------------------------------------------
 
-Overall match % is a weighted sum of five scores (matching/scoring.py):
+matching/scoring.py -> calculate_match(). Overall % is a weighted sum:
 
-   Skills       35%   Matched job skills / skills the job asks for.
-   Experience   20%   Candidate years vs. years required by the job.
-   Location     15%   Fits the candidate's location / remote preference.
+   Skills       35%   Job skills the candidate has / skills the job asks
+                      for.
+   Experience   20%   Candidate's years vs. the years the job requires.
+   Location     15%   Same city/country, or remote vs. preference.
    Salary       10%   Job salary vs. the candidate's expected range.
-   Semantic     20%   How similar the resume and job description are in
-                      meaning (embeddings / TF-IDF cosine similarity).
+   Semantic     20%   How similar resume and job are in MEANING.
 
-How job skills are found: tags from the source + a dictionary of ~150 common
+How job skills are found: the source's tags + a dictionary of ~150 common
 skills (tech, finance, marketing, HR, ...) + the candidate's own skills,
-searched in the job title/description with word-boundary matching.
+searched in the title and description with word-boundary regex (so "Java"
+doesn't match inside "JavaScript").
 
-The UI shows: the % score, green "matched skills", amber "missing skills"
-(what to learn or highlight), posting date, salary and source.
+SEMANTIC SIMILARITY, SIMPLY EXPLAINED
+  - Embeddings: a model (MiniLM) converts text into a list of numbers that
+    captures its meaning. "Python backend developer" and "Django API
+    engineer" end up close together even with no words in common.
+  - Cosine similarity measures the angle between two such lists: 1 means
+    the same meaning, 0 means unrelated. It's mapped to 0-100.
+  - TF-IDF fallback (my own code): words that are frequent in one text but
+    rare overall get more weight ("pyspark" counts more than "team"), then
+    cosine similarity is applied. It's used in production and whenever the
+    embedding model can't load. The failed load is remembered, so it isn't
+    retried on every request.
 
-Ordering:
-  - Resume search: by overall match score.
-  - Keyword search: 50% title relevance to what was typed, 35% fit with the
-    resume, 15% skill overlap (so the role you asked for comes first).
-  - "Newest first" sorts by posting date instead.
-
-Semantic similarity explained simply:
-  Text is converted to numbers (vectors). Cosine similarity measures the
-  angle between two vectors: 1 = same meaning, 0 = unrelated. It is mapped
-  to 0-100 for the score.
-
-
--------------------------------------------------------------------------------
-8. APPLICATION PREPARATION, APPROVAL AND TRACKING
--------------------------------------------------------------------------------
-
-1. "Prepare cover letter & answers" on any job.
-2. The user can add the application's questions (one per line).
-3. Ollama receives the candidate profile, parsed resume and job description
-   with a strict prompt: use only these facts, never invent companies,
-   degrees, metrics or dates; if information is missing, say so.
-4. It returns JSON: cover letter, resume suggestions, relevant projects,
-   skills to highlight, and an answer for each question.
-5. TAILORED CV (one per job): a second AI call rewrites the CV for that job.
-   - The AI only chooses and rewords. It refers to experience and projects by
-     index number, and may only pick skills from the resume's own list.
-   - Code then copies the facts from the parsed resume: name, contact,
-     companies, job titles, dates, education, certifications. Anything the
-     AI invents (a skill not in the resume, a job index that doesn't exist)
-     is dropped automatically.
-   - Result: headline + summary aimed at the job, skills reordered by
-     relevance, experience bullets using the job's keywords, the most
-     relevant projects first.
-   - The user edits it on screen and downloads it as PDF (PyMuPDF Story,
-     HTML -> PDF) or Word (python-docx). Single-column, plain-text layout so
-     applicant tracking systems (ATS) can read it.
-   - If the CV step fails (e.g. AI rate limit), the cover letter is still
-     saved and the user can click "Generate CV with AI" later.
-6. The user edits everything, then clicks "Approve & continue".
-   (Human-in-the-loop: nothing is sent without the user's review.)
-7. After approval, Playwright can open the original listing in a visible
-   browser for the user to submit manually. The app never logs in to job
-   sites, never bypasses CAPTCHA, never auto-submits.
-8. Tracking: each application moves through statuses
-   Saved -> Preparing -> Ready for review -> Approved -> Applied ->
-   Under review -> Interview -> Rejected / Selected.
-   "Applied" records the date automatically.
-9. Analytics page: number of jobs, matches, applications per stage,
-   response rate, interview rate, rejections, selections.
+The UI shows the %, matched skills (green), missing skills (amber),
+posting date, salary, source and the original portal.
 
 
 -------------------------------------------------------------------------------
-9. SECURITY AND PRIVACY
+13. RECOMMENDED JOBS, SAVED JOBS AND "IMPROVE YOUR SKILLS"
 -------------------------------------------------------------------------------
 
-  - Resume text is processed by a LOCAL model (Ollama): it is not sent to
-    OpenAI or any paid cloud AI.
-  - JWT authentication on every API call; every query is filtered by the
-    logged-in user, so users can only see their own resumes/applications.
-  - Resume files are not public: they are served only through an
-    authenticated endpoint that checks ownership.
-  - Upload validation: allowed types, size limit, corrupted-file handling.
-  - API keys live in .env (git-ignored), never in code or in the frontend.
-    Cache keys are hashed so keys do not leak into logs.
-  - Rate limiting (DRF throttling): 30/min anonymous, 120/min per user.
-  - Production settings: HTTPS redirect, secure cookies, HSTS,
-    X-Frame-Options DENY, no content-type sniffing.
-  - Ethical/legal: no scraping of LinkedIn/Naukri (against their terms);
-    only official APIs and user-opened links.
+RECOMMENDED   GET /api/recommendations/ -> your JobMatch rows, best score
+              first.
 
+SAVED JOBS    A bookmark per user (SavedJob table, unique user + job).
+                POST   /api/jobs/{id}/save/   save
+                DELETE /api/jobs/{id}/save/   unsave
+                GET    /api/jobs/saved/       list (only YOUR saved jobs)
+                GET    /api/jobs/saved/ids/   ids, to show filled bookmark
+                                              icons
+              The frontend has one shared store (hooks/useSavedJobs.ts), so
+              the bookmark icon stays in sync on every page. A bug where
+              the first page load overwrote a quick click was fixed by
+              waiting for the load before toggling.
 
--------------------------------------------------------------------------------
-10. PROBLEMS I FACED AND HOW I SOLVED THEM (good interview material)
--------------------------------------------------------------------------------
-
- 1. LLM returns invalid or messy JSON
-    -> Ollama JSON mode + JSON Schema validation + one automatic correction
-       retry that sends the exact validation errors back to the model.
-
- 2. AI could "hallucinate" skills or experience
-    -> Prompt rules ("never invent"), missing fields must be null/[], and
-       the schema rejects unexpected fields.
-
- 3. Grouped skills ("Languages: Python, Java") broke skill matching (0%)
-    -> Wrote a skill-flattening step that splits categories and commas
-       (but not commas inside brackets).
-
- 4. Long resumes were cut off / AI timed out on a CPU-only laptop
-    -> Raised the context window to 8192 tokens, made the timeout
-       configurable (OLLAMA_TIMEOUT_SECONDS), asked for compact output.
-
- 5. Windows Application Control blocked scipy, so Sentence Transformers
-    could not load
-    -> Built a pure-Python TF-IDF cosine-similarity fallback; the app
-       automatically uses embeddings when available, TF-IDF otherwise, and
-       remembers a failed load so it doesn't retry on every request.
-
- 6. Each job API has a different format, some fail or hit quotas
-    -> Provider pattern: one common Listing format, parallel calls, per-
-       source error handling with clear messages, 1-hour caching.
-
- 7. Old jobs (from 2019) appeared
-    -> "Date posted" filter sent to each API and enforced locally; mixed
-       timezone-aware/naive dates normalised to UTC (this caused a crash
-       when sorting by date, found during testing and fixed).
-
- 8. Unrelated jobs ("Procurement Analyst" for "Finance Analyst")
-    -> Subject + role relevance check on job titles with stemming and role
-       synonyms; a stricter fallback query for Adzuna.
-
- 9. JSearch returned "not subscribed", then "endpoint does not exist"
-    -> Subscribed to the free plan; found the API had moved to /search-v2
-       with a new response shape and default country 'us'; updated the
-       client and passed the country from the location.
-
-10. Background tasks looked "queued" but never ran
-    -> No Celery worker was running; documented and started it
-       (Windows needs --pool=solo). Job board import now validates the
-       board immediately and returns a clear error instead of silently
-       queueing a failing task.
+IMPROVE YOUR SKILLS (shown on every job)
+              GET /api/matches/{id}/improve/
+              - Takes the job's missing skills. If there are none, it uses
+                the job's matched/listed skills; if there are no skills at
+                all, it uses the job title.
+              - For each skill it returns search links on freeCodeCamp,
+                YouTube (marked free), Coursera, Udemy and LinkedIn
+                Learning (matching/learning.py).
+              - Only links, kept deliberately simple. No paid API is
+                needed, and the links never go stale because they're
+                searches.
 
 
 -------------------------------------------------------------------------------
-11. TESTING AND HOW TO RUN
+14. APPLICATION PREPARATION: COVER LETTER, ANSWERS AND TAILORED CV
 -------------------------------------------------------------------------------
 
-Automated tests: 64 backend tests (Django test runner) covering auth,
-profile, resume upload, parsing helpers, job search providers (mocked API
-responses), date filters, relevance filter, ranking, matching,
-recommendations, applications, tracking, analytics.
-  Run:   .venv\Scripts\python backend\manage.py test
-Frontend: TypeScript type-check and production build (npm run build).
-Manual end-to-end: uploaded a real resume, parsed with Ollama, searched
-live jobs in Hyderabad, checked results in the browser.
+Flow: on a job, "Prepare cover letter & CV" -> /applications/prepare/:jobId
 
-Run locally (4 terminals, from the jobagent folder):
-  1. Ollama app running, model pulled:   ollama pull qwen3
-  2. Redis running (Docker container on port 6379)
-  3. Backend:   cd backend
+1. The user can paste the application's questions (one per line).
+2. POST /api/applications/prepare/ sends the AI the candidate profile, the
+   parsed resume and the job description, with strict rules: use only
+   these facts, never invent companies, degrees, metrics or dates, and say
+   so if information is missing.
+3. The AI returns JSON: cover letter, resume suggestions, relevant
+   projects, skills to highlight, and an answer for each question.
+4. TAILORED CV (ai/cv_generator.py), a second AI call:
+   - The AI ONLY chooses and rewords. It refers to experience and projects
+     by INDEX NUMBER and may only pick skills from the resume's own list.
+   - My code then copies the facts from the parsed resume: name, contact,
+     companies, job titles, dates, education, certifications.
+   - Anything invented (a skill not in the resume, an index that doesn't
+     exist) is dropped automatically.
+   - Result: a headline and summary aimed at the job, skills reordered by
+     relevance, experience bullets that use the job's keywords, and the
+     most relevant projects first.
+   - If the CV step fails (e.g. rate limit), the cover letter is still
+     saved and the user can click "Generate CV with AI" again later.
+5. CVEditor: the user edits every section on screen (PUT
+   /api/applications/{id}/cv/).
+6. Download (applications/cv_export.py):
+     GET /api/applications/{id}/cv/download/?type=pdf    PyMuPDF Story
+                                                         (HTML -> PDF)
+     GET /api/applications/{id}/cv/download/?type=docx   python-docx
+   The layout is single-column plain text, so Applicant Tracking Systems
+   (ATS) can read it.
+7. "Approve & continue" (POST /api/applications/{id}/approve/). This is
+   human-in-the-loop: nothing is sent without the user's review.
+8. Apply: the app opens the original job link. Locally, Playwright can
+   open it in a visible browser. The app never logs in to job sites, never
+   solves CAPTCHAs and never auto-submits.
+
+
+-------------------------------------------------------------------------------
+15. APPLICATION TRACKING AND ANALYTICS
+-------------------------------------------------------------------------------
+
+Statuses:
+  Saved -> Preparing -> Ready for review -> Approved -> Applied ->
+  Under review -> Interview -> Rejected / Selected
+Setting "Applied" records the date automatically. The user can add notes.
+
+Analytics (GET /api/analytics/): total jobs, matches and applications,
+applications per stage, response rate (moved past "applied"), interview
+rate, rejections and selections. They're shown as stat cards and a
+pipeline.
+
+
+-------------------------------------------------------------------------------
+16. FRONTEND: PAGES, DESIGN SYSTEM AND API CALLS
+-------------------------------------------------------------------------------
+
+16.1 PAGES (App.tsx)
+  /login, /register         AuthShell layout: form + Google button on the
+                            left, a short "how it works" panel on the right
+  /dashboard  Overview      Next steps, latest matches, application counts
+  /find-jobs  Find jobs     Keyword search, filters, portal links, results
+  /resume     Resume        Upload, parse status, profile preview, saved
+                            job results
+  /recommendations          Best matches
+  /jobs       Saved jobs    Only bookmarked jobs
+  /applications             All applications with status
+  /applications/prepare/:jobId and /applications/:id
+                            Cover letter, answers, CV editor, approve,
+                            download
+  /analytics                Pipeline statistics
+  /profile, /preferences    Candidate details; roles, locations, salary,
+                            remote
+  Every page except login/register sits inside ProtectedRoute: no session
+  means a redirect to /login.
+
+16.2 STATE
+  - useAuth (React Context): the current user, login, register,
+    loginWithGoogle, logout. Tokens live in localStorage.
+  - useTheme: light/dark mode, remembered per browser.
+  - useSavedJobs: one shared store of saved job ids.
+  - useSlowNotice: after 3 seconds, shows "starting up, this can take a
+    moment" (the free Render server sleeps when idle and needs a few
+    seconds to wake).
+
+16.3 API LAYER (services/api.ts)
+  - One fetch wrapper for every call: adds the JWT, sets JSON headers, and
+    turns errors into readable messages.
+  - Automatic token refresh on 401, then a single retry (section 8.2).
+  - If the server replies with HTML (e.g. while it's updating), the user
+    sees a friendly message instead of raw HTML.
+  - apiDownload() downloads the PDF/DOCX with authentication and keeps the
+    server's filename.
+
+16.4 DESIGN SYSTEM (index.css + tailwind.config.js)
+  - Colours are CSS variables (--bg, --surface, --text, --accent, ...)
+    with a light set and a dark set; Tailwind classes map to them.
+  - Shared classes: .btn, .btn-primary, .input, .card, .notice-error, ...
+  - Calm, editorial look: a deep green accent, serif headings, no
+    gradients or glassmorphism, so it doesn't look like a generic AI
+    template.
+  - Responsive: sidebar on desktop, top navigation on mobile; checked at
+    phone width.
+
+
+-------------------------------------------------------------------------------
+17. SECURITY AND PRIVACY
+-------------------------------------------------------------------------------
+
+  SECRETS
+    - All API keys (Groq, Gemini, JSearch, Adzuna, Jooble) and the Django
+      SECRET_KEY live only in .env (git-ignored) locally and in Render's
+      environment settings in production.
+    - NO keys are in the frontend or on Vercel. The browser only ever talks
+      to our own API, and the API calls the AI and job services.
+    - The UI never shows key names or which provider failed.
+    - Gemini's key goes in a request header; cache keys are SHA-256
+      hashes; tracking parameters are stripped from job URLs.
+    - .env, db.sqlite3, media/ and personal resume files are git-ignored.
+  AUTHENTICATION
+    - JWT on every endpoint (DRF's default permission is IsAuthenticated).
+    - Argon2id password hashing and Django password validators.
+    - Refresh tokens rotate and are blacklisted after use.
+    - Google tokens are verified with Google, including the audience check.
+  DATA ISOLATION
+    - Every query is filtered by the logged-in user; one user can never see
+      another user's resumes, jobs, matches or applications.
+    - Resume files are served only after an ownership check.
+  INPUT AND ABUSE
+    - Upload validation (type, size, corrupted or empty files, safe
+      filenames).
+    - Serializer validation on every input (lengths, allowed choices).
+    - Rate limiting: 30/min for anonymous users, 120/min per signed-in
+      user.
+  TRANSPORT AND BROWSER
+    - Production: HTTPS redirect, HSTS (1 year), secure cookies,
+      X-Frame-Options DENY, nosniff, same-origin referrer policy.
+    - CORS allows only the Vercel site (plus preview URLs by pattern) and
+      localhost.
+  RELIABILITY GUARDS
+    - The server refuses to start in production with SQLite, because
+      Render wipes its disk on restart and all accounts would be lost.
+    - The server refuses to start in production without a real SECRET_KEY.
+  ETHICS
+    - No scraping of LinkedIn/Naukri, no auto-submission, no CAPTCHA
+      bypass. The AI never invents facts, and the user approves
+      everything.
+
+
+-------------------------------------------------------------------------------
+18. DEPLOYMENT: VERCEL + RENDER + NEON
+-------------------------------------------------------------------------------
+
+  GitHub (main branch)
+     | push
+     +--> Vercel: builds frontend/ (npm run build = tsc + vite build),
+     |           serves frontend/dist on a CDN.
+     |           Env: VITE_API_BASE_URL = the Render URL (not a secret).
+     |           vercel.json rewrites every path to index.html, so
+     |           refreshing /find-jobs works (single-page-app routing).
+     |
+     +--> Render: render.yaml blueprint, service "jobagent-api"
+                 build: pip install -r requirements-deploy.txt
+                        && collectstatic
+                 start: migrate && gunicorn config.wsgi --workers 2
+                        --timeout 180
+                 health check: /api/health/ -> {"status":"ok",
+                                                "database":"postgresql"}
+                 Env: DEBUG=False, SECRET_KEY (generated), DATABASE_URL
+                 (Neon), ALLOWED_HOSTS, CORS/CSRF origins, AI_PROVIDER=groq,
+                 AI_FALLBACK_PROVIDERS=gemini, API keys, GOOGLE_CLIENT_ID,
+                 CELERY_TASK_ALWAYS_EAGER=True.
+
+  Neon PostgreSQL: the permanent database. The connection string is set
+  only in Render (with sslmode=require).
+
+  Why requirements-deploy.txt? The free server has 512 MB RAM. PyTorch /
+  sentence-transformers, scikit-learn and Playwright are left out, so
+  matching uses the TF-IDF fallback and "open listing" becomes a normal
+  link. The app behaves the same for the user.
+
+  Why the health-check middleware? Render probes the app over plain HTTP
+  from an internal address. HealthCheckMiddleware answers /api/health/
+  before the HTTPS redirect and host checks, and reports the database type
+  so a wrong database is noticed immediately.
+
+  Free-plan cold start: Render sleeps after inactivity, and the first
+  request takes a few seconds. The frontend "warms up" the API with a
+  health call on load and shows a friendly "starting up" note if a request
+  is slow.
+
+
+-------------------------------------------------------------------------------
+19. TESTING, AND HOW TO RUN IT LOCALLY
+-------------------------------------------------------------------------------
+
+AUTOMATED TESTS: 95 backend tests (Django test runner), all passing.
+  accounts      23  register/login, fast hashing, token refresh, CORS on
+                    health, Google ID token + access token (valid, wrong
+                    audience, unverified email, linking)
+  ai             6  provider selection, Groq/Gemini responses, fallback
+                    chain
+  jobs          37  providers with mocked API replies, date filters,
+                    relevance filter, dedup, tracking-param stripping,
+                    resume search, saved jobs, similar jobs, discovery
+  matching      10  scoring, recommendations, improve-your-skills links
+  applications  13  preparation, assistant, tailored CV (no invented
+                    facts), PDF/DOCX export, status tracking
+  candidates     3  profile
+  analytics      2  statistics
+  resumes        1  upload + extraction
+External APIs are mocked in tests, so tests are fast, free and
+repeatable.
+
+  Run:        .venv\Scripts\python backend\manage.py test
+  Frontend:   cd frontend && npm run build   (type-check + production
+              build)
+  Manual end-to-end: uploaded a real resume, parsed it, searched live jobs,
+  generated a CV, and checked the pages in the browser at desktop and phone
+  width.
+
+RUN LOCALLY (from the jobagent folder)
+  1. Copy .env.example to .env and fill in the keys you have.
+  2. Backend:   cd backend
+                ..\.venv\Scripts\python manage.py migrate
                 ..\.venv\Scripts\python manage.py runserver 127.0.0.1:8000
-  4. Worker:    cd backend
+  3. Frontend:  cd frontend
+                npm install
+                npm run dev          -> open http://localhost:5173
+  4. AI: either set AI_PROVIDER=groq with GROQ_API_KEY in .env, or run the
+     Ollama app with "ollama pull qwen3".
+  5. Optional background worker (needs Redis):
                 ..\.venv\Scripts\celery -A config worker -l info --pool=solo
-  5. Frontend:  cd frontend
-                npm run dev        -> open http://localhost:5173
-
-Configuration (.env): SECRET_KEY, DATABASE_URL, OLLAMA_BASE_URL,
-OLLAMA_MODEL, OLLAMA_TIMEOUT_SECONDS, OLLAMA_NUM_CTX, REDIS/CELERY URLs,
-JSEARCH_API_KEY, ADZUNA_APP_ID, ADZUNA_APP_KEY, ADZUNA_COUNTRY,
-JOOBLE_API_KEY.
-
-Main API endpoints:
-  POST /api/auth/register/, /api/auth/login/       Account + JWT
-  GET/PUT /api/candidate/                         Profile
-  POST /api/resumes/upload/                        Upload + text extraction
-  POST /api/resumes/{id}/parse/                    Ollama structuring
-  POST /api/resumes/{id}/jobs/                     Jobs similar to resume
-  GET/POST /api/jobs/search/                       Live keyword search
-  GET/PUT /api/jobs/preferences/                   Roles, locations, salary
-  POST /api/matches/jobs/{id}/                     Score one job
-  GET /api/recommendations/                        Best matches
-  POST /api/applications/prepare/                  AI cover letter/answers
-  POST/PUT /api/applications/{id}/cv/              Regenerate / save tailored CV
-  GET /api/applications/{id}/cv/download/?type=pdf|docx   Download CV
-  POST /api/applications/{id}/approve/             Human approval
-  GET /api/analytics/                              Pipeline statistics
+     or set CELERY_TASK_ALWAYS_EAGER=True to run tasks inline.
 
 
 -------------------------------------------------------------------------------
-12. QUESTIONS PEOPLE ASK - WITH ANSWERS
+20. PROBLEMS I FACED AND HOW I SOLVED THEM (good interview material)
 -------------------------------------------------------------------------------
 
-Q: Why Ollama instead of ChatGPT / OpenAI API?
-A: Zero cost per request, works offline, and the resume (personal data)
-   never leaves the machine. The trade-off is speed on a laptop without a
-   GPU, which I handled with configurable timeouts and smaller-model options.
+ 1. The AI returned invalid or messy JSON.
+    -> JSON mode + JSON Schema validation + one automatic correction retry
+       that sends the exact errors back to the model.
 
-Q: Do you scrape LinkedIn?
-A: No. LinkedIn and Naukri forbid scraping and have no public job API.
-   LinkedIn postings come in legally through JSearch (Google for Jobs
-   data), and the app gives one-click pre-filled LinkedIn/Naukri searches.
+ 2. The AI could "hallucinate" skills or experience in the CV.
+    -> The AI picks items by index only; my code copies the real facts and
+       drops anything that isn't in the resume.
+
+ 3. Grouped skills ("Languages: Python, Java") gave 0% skill matches.
+    -> A skill-flattening step that splits categories and commas (but not
+       commas inside brackets).
+
+ 4. Long resumes were cut off, and the local AI timed out on a CPU laptop.
+    -> Raised the context window to 8192 tokens, made the timeout
+       configurable, asked for compact output.
+
+ 5. Windows Application Control blocked scipy, so embeddings couldn't load.
+    -> Wrote a pure-Python TF-IDF fallback. The app uses embeddings when it
+       can and TF-IDF otherwise, and remembers the failure.
+
+ 6. Every job API has a different format, and some fail or hit quotas.
+    -> Provider pattern with a common Listing format, parallel calls,
+       per-source error handling and caching.
+
+ 7. Very old jobs (from 2019) appeared.
+    -> Date filter sent to each API AND enforced locally. Mixing timezone-
+       aware and naive dates crashed sorting, so everything is normalised
+       to UTC.
+
+ 8. Unrelated jobs ("Procurement Analyst" for "Finance Analyst").
+    -> A subject + role relevance check on titles, with stemming and role
+       synonyms.
+
+ 9. JSearch said "not subscribed", then "endpoint does not exist".
+    -> Subscribed to the free plan, then found the API had moved to
+       /search-v2 with a new response shape and a default country of "us".
+       Updated the client and passed the country from the location.
+
+10. A private Adzuna App ID was showing up inside job links.
+    -> Strip all tracking (utm) parameters from every job URL, plus a data
+       migration to clean links already in the database.
+
+11. Accounts disappeared after a while in production.
+    -> Render's disk is wiped on restart and the app was using SQLite.
+       Moved to Neon PostgreSQL and added a startup guard that refuses
+       SQLite in production.
+
+12. Sign-up and login took several seconds.
+    -> Switched password hashing to Argon2id with OWASP minimum settings;
+       register now returns tokens directly (no second login call).
+
+13. The page showed raw HTML errors and "X is unavailable" messages.
+    -> The API client converts any non-JSON or network error into a
+       friendly message; provider and key details go only to server logs.
+
+14. A CORS error in the browser on the health check.
+    -> The health-check middleware answered before the CORS middleware had
+       added its headers. Moved CORS to the top of the middleware list (and
+       added a test).
+
+15. "Saved jobs" showed jobs the user never saved.
+    -> Added a real per-user SavedJob table and endpoints; the page lists
+       only bookmarked jobs.
+
+16. Resume search results vanished after leaving the page.
+    -> Results are stored on the resume (last_job_search) and loaded again
+       on return.
+
+17. Google's sign-in button displayed the user's name and email.
+    -> Replaced it with a custom plain button using Google's OAuth token
+       client; the backend verifies the access token, including the
+       audience.
+
+
+-------------------------------------------------------------------------------
+21. WHAT I WOULD BUILD NEXT
+-------------------------------------------------------------------------------
+
+  - Daily saved searches with email alerts for new matching jobs.
+  - Interview preparation: likely questions generated from the job
+    description (an "interviews" app is already reserved in the backend).
+  - Follow-up reminders after applying.
+  - Store resume files in object storage (already supported via S3 settings)
+    and run a real Celery worker + Redis on a paid plan.
+  - A frontend test suite (Vitest + React Testing Library) and a CI
+    pipeline that runs all tests before each deploy.
+  - Docker images for one-command local setup.
+
+
+-------------------------------------------------------------------------------
+22. INTERVIEW QUESTIONS WITH ANSWERS
+-------------------------------------------------------------------------------
+
+Q: Walk me through the architecture.
+A: A React + TypeScript single-page app on Vercel calls a Django REST API
+   on Render over HTTPS with JWT auth. The API stores data in Neon
+   PostgreSQL, calls Groq (fallback Gemini) for AI work, and calls seven
+   job APIs in parallel for search. Pushing to GitHub deploys both sides
+   automatically.
+
+Q: Why Django + DRF?
+A: Batteries included: ORM, migrations, admin, auth and security
+   middleware. DRF adds serializers, permissions, pagination and
+   throttling, so I could focus on the job-search and AI logic.
+
+Q: Why React + TypeScript + Vite?
+A: React for components and state, TypeScript to catch API-shape mistakes
+   at build time, and Vite for a very fast dev server and small production
+   bundles.
+
+Q: How does authentication work?
+A: JWT: a 12-hour access token sent as a Bearer header, and a 30-day
+   refresh token that rotates and is blacklisted after use. The frontend
+   refreshes automatically on a 401 and retries once. Passwords use
+   Argon2id.
+
+Q: How does Sign in with Google work, and how is it secure?
+A: Google's popup gives the page an access token. My backend asks Google
+   whether the token is valid and was issued to MY client ID (audience
+   check), and that the email is verified. Then it links or creates the
+   user by Google's permanent account id. The browser never decides who
+   the user is; the server verifies it with Google.
+
+Q: Which AI do you use, and why?
+A: Groq in production (fast, free tier, JSON mode) with automatic fallback
+   to Gemini, and Ollama locally (free, offline, private). All three sit
+   behind one interface, so switching is one setting.
 
 Q: How do you stop the AI from making things up?
-A: Strict prompts, JSON mode, schema validation with a retry, "missing =
-   null" rules, and the user reviews and approves every generated text.
+A: Strict prompts, JSON mode, schema validation with a retry, and
+   "missing = null" rules. For the CV, the model only chooses by index;
+   code copies the facts and drops anything not in the resume. The user
+   reviews and approves everything.
 
-Q: How does matching work?
-A: Weighted score: skills 35%, experience 20%, location 15%, salary 10%,
-   semantic similarity 20%. Semantic similarity uses sentence embeddings
-   (MiniLM) with cosine similarity, or TF-IDF when embeddings are not
+Q: Do you scrape LinkedIn or Naukri?
+A: No. It's against their terms and they have no public API. LinkedIn
+   postings arrive legally through JSearch (Google for Jobs data), and the
+   app gives one-click pre-filled portal searches.
+
+Q: How is the match score calculated?
+A: Weighted: skills 35%, experience 20%, location 15%, salary 10%,
+   semantic similarity 20%. Semantic similarity is cosine similarity
+   between embeddings (MiniLM), or TF-IDF vectors when embeddings aren't
    available.
 
-Q: What are embeddings / cosine similarity?
-A: An embedding converts text into a list of numbers that captures its
-   meaning. Cosine similarity compares two such lists: close to 1 means
-   similar meaning. "Python backend developer" and "Django API engineer"
-   score high even without the exact same words.
+Q: What are embeddings / cosine similarity / TF-IDF?
+A: An embedding turns text into numbers that capture meaning. Cosine
+   similarity compares two such vectors (1 = same meaning). TF-IDF weights
+   words that are frequent in one text but rare overall, so specific skills
+   count more than common words.
 
-Q: What is TF-IDF?
-A: Term Frequency - Inverse Document Frequency. Words that appear often in
-   one text but rarely across all texts get more weight, so "pyspark" counts
-   more than "team". Then cosine similarity compares the weighted vectors.
+Q: How do you make search fast with seven sources?
+A: All sources are called in parallel with a thread pool, results are
+   cached for an hour, and a failing source never blocks the others.
 
-Q: Why Celery and Redis?
-A: Matching many jobs or running the AI can take seconds to minutes. Celery
-   runs that work in a background worker; Redis is the queue between Django
-   and the worker, so the website stays responsive.
+Q: How do you keep results relevant and fresh?
+A: The date filter goes to each API and is enforced locally, dates are
+   normalised to UTC, titles must contain both the subject and the role of
+   the query, duplicates are removed, and results are ranked against the
+   resume.
 
-Q: Why Django REST Framework + React instead of one framework?
-A: Clean separation: the backend is a reusable JSON API (could serve a
-   mobile app later), the frontend is a fast single-page app.
+Q: How did you deploy it, and what problems did you hit?
+A: Vercel for the frontend, Render for the API (render.yaml), Neon for
+   Postgres. Problems: data loss from SQLite on an ephemeral disk (fixed
+   with Neon plus a startup guard), slow password hashing on a small CPU
+   (Argon2id), CORS on the health check (middleware order), and cold starts
+   (warm-up call and a friendly notice).
 
-Q: How do you make sure the AI-written CV doesn't lie?
-A: The model never writes facts directly. It returns index numbers and
-   reworded text; my code copies names, companies, dates and education from
-   the parsed resume and drops any skill or entry that isn't in the resume.
-   The candidate then reviews and edits before downloading.
+Q: How do you protect API keys?
+A: They exist only in .env (git-ignored) and Render's environment. The
+   frontend never has them; it only calls my API. Keys never appear in
+   URLs, cache keys, logs or the UI.
 
-Q: How is it secured?
-A: JWT auth, per-user data isolation, private file serving, upload
-   validation, throttling, secrets in .env, production security headers.
+Q: How is user data isolated?
+A: Every query is filtered by the logged-in user, resume files go through
+   an ownership check, and DRF requires authentication by default.
 
-Q: How do you handle a job source going down?
-A: Every source runs independently in parallel; failures are caught per
-   source and shown as a warning, results from the others still appear.
+Q: Why Celery, if production runs tasks inline?
+A: The code is written as background tasks so it scales: on a paid plan I
+   add Redis and a worker with no code changes. On the free plan,
+   CELERY_TASK_ALWAYS_EAGER runs the same tasks inline.
 
-Q: Can it apply automatically?
-A: Deliberately no. It prepares everything and opens the listing, but the
-   human reviews and submits. Auto-submitting is against most job sites'
-   terms and risky for the candidate.
-
-Q: How would you scale it / what next?
-A: PostgreSQL instead of SQLite, a GPU server or hosted open-source model
-   for faster AI, scheduled daily searches with email alerts for new
-   matching jobs, follow-up reminders, interview preparation questions from
-   the job description, and deployment with Docker.
+Q: How did you test it?
+A: 95 backend tests with mocked external APIs (search, AI, Google), a
+   TypeScript type-check and production build for the frontend, and manual
+   end-to-end checks in the browser at desktop and phone width.
 
 Q: What was the hardest part?
 A: Making search results relevant and fresh across many different job
-   APIs: different formats, dates and quality. Solved with a common data
-   model, date normalisation, a title relevance check and ranking against
-   the resume.
+   APIs, and making the AI-written CV useful without letting it invent
+   anything.
+
+Q: Can it apply automatically?
+A: Deliberately no. It prepares everything and opens the listing, but the
+   person reviews and submits. Auto-submitting breaks most job sites' terms
+   and is risky for the candidate.
+
+
+-------------------------------------------------------------------------------
+23. ALL API ENDPOINTS (reference)
+-------------------------------------------------------------------------------
+
+  AUTH
+    POST   /api/auth/register/                 Create account -> tokens +
+                                               user
+    POST   /api/auth/login/                    Sign in -> tokens + user
+    POST   /api/auth/refresh/                  New access token
+    GET    /api/auth/me/                       Current user
+    GET    /api/auth/google/                   Google client ID (public)
+    POST   /api/auth/google/                   Sign in with Google
+  PROFILE
+    GET/PUT /api/candidate/                    Candidate profile
+  RESUMES
+    POST   /api/resumes/upload/                Upload + extract text
+    GET    /api/resumes/                       List versions
+    GET/DELETE /api/resumes/{id}/              Detail / delete
+    GET    /api/resumes/{id}/file/             Download (owner only)
+    POST   /api/resumes/{id}/parse/            AI parsing
+    PUT    /api/resumes/{id}/profile/          Edit the parsed profile
+    GET/POST /api/resumes/{id}/jobs/           Saved results / find jobs
+  JOBS
+    POST   /api/jobs/search/                   Live keyword search
+    GET/PUT /api/jobs/preferences/             Job preferences
+    GET/POST /api/jobs/                        List / add a job
+    GET/PUT/DELETE /api/jobs/{id}/             Job detail
+    GET    /api/jobs/{id}/similar/             Similar jobs
+    POST/DELETE /api/jobs/{id}/save/           Save / unsave
+    GET    /api/jobs/saved/                    My saved jobs
+    GET    /api/jobs/saved/ids/                My saved job ids
+    POST   /api/jobs/discover/                 Import a Greenhouse/Lever
+                                               board
+  MATCHING
+    GET    /api/matches/                       My matches
+    POST   /api/matches/jobs/{id}/             Score one job
+    GET    /api/matches/{id}/improve/          Learning links per skill
+    GET    /api/recommendations/               Best matches
+  APPLICATIONS
+    POST   /api/applications/prepare/          AI cover letter, answers, CV
+    GET    /api/applications/                  List
+    GET/PATCH /api/applications/{id}/          Detail / update status,
+                                               notes
+    POST   /api/applications/{id}/approve/     Human approval
+    POST   /api/applications/{id}/assist/      Open the listing
+    POST/PUT /api/applications/{id}/cv/        Regenerate / save CV
+    GET    /api/applications/{id}/cv/download/?type=pdf|docx
+  ANALYTICS
+    GET    /api/analytics/                     Pipeline statistics
+  HEALTH
+    GET    /api/health/                        {"status":"ok",
+                                                "database":"postgresql"}
 
 ===============================================================================

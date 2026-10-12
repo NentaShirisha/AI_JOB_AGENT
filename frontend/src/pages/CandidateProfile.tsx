@@ -1,4 +1,5 @@
 import { FormEvent, useEffect, useState } from "react";
+import DeleteAccount from "../components/DeleteAccount";
 import PageHeader from "../components/PageHeader";
 import { ApiError } from "../services/api";
 import { getCandidate, updateCandidate } from "../services/candidateService";
@@ -67,7 +68,8 @@ export default function CandidateProfile() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="page max-w-4xl">
+    <div className="page max-w-4xl">
+    <form onSubmit={handleSubmit} className="space-y-8">
       <PageHeader
         title="Profile"
         description="Filled in from your resume. Everything here is used for matching and for your CVs, so keep it accurate."
@@ -265,5 +267,8 @@ export default function CandidateProfile() {
         {saving ? "Saving…" : "Save profile"}
       </button>
     </form>
+
+    <DeleteAccount />
+    </div>
   );
 }
