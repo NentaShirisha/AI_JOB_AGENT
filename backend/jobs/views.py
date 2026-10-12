@@ -6,7 +6,7 @@ from rest_framework.exceptions import PermissionDenied
 
 from candidates.models import Candidate
 
-from .models import Job, JobPreference
+from .models import Job, JobPreference, SavedJob
 from candidates.models import Candidate
 
 from .discovery import JobDiscoveryError
@@ -62,6 +62,50 @@ class JobListCreateView(generics.ListCreateAPIView):
     def perform_create(self, serializer):
         source = get_source(Job.Source.USER_PROVIDED)
         serializer.instance = source.create_job(serializer.validated_data, self.request.user)
+        # A job you add yourself belongs on your Saved jobs page.
+        SavedJob.objects.get_or_create(user=self.request.user, job=serializer.instance)
+
+
+class SavedJobListView(generics.ListAPIView):
+    """Only the jobs this user saved, most recently saved first."""
+
+    serializer_class = JobSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        queryset = Job.objects.filter(saved_by__user=self.request.user).order_by("-saved_by__created_at")
+        search = self.request.query_params.get("search", "").strip()
+        if search:
+            queryset = queryset.filter(
+                Q(title__icontains=search) | Q(company__icontains=search) | Q(description__icontains=search)
+            )
+        return queryset
+
+
+class SavedJobIdsView(APIView):
+    """Ids of saved jobs, so result lists can show which ones are already saved."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        return Response(list(SavedJob.objects.filter(user=request.user).values_list("job_id", flat=True)))
+
+
+class SaveJobView(APIView):
+    """POST saves a job for the current user; DELETE removes it from their saved jobs."""
+
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request, pk):
+        job = Job.objects.filter(Q(created_by__isnull=True) | Q(created_by=request.user), pk=pk).first()
+        if job is None:
+            return Response({"detail": "Job not found."}, status=status.HTTP_404_NOT_FOUND)
+        _, created = SavedJob.objects.get_or_create(user=request.user, job=job)
+        return Response({"saved": True}, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
+
+    def delete(self, request, pk):
+        SavedJob.objects.filter(user=request.user, job_id=pk).delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class JobDetailView(generics.RetrieveUpdateDestroyAPIView):

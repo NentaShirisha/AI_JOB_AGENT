@@ -162,3 +162,21 @@ export function getJobSearchDefaults() {
 export function searchJobs(payload: { query: string; location: string; remote_only: boolean } & JobSearchFilters) {
   return apiRequest<JobSearchResults>("/jobs/search/", { method: "POST", body: JSON.stringify(payload) });
 }
+
+export async function listSavedJobs(search = "") {
+  const query = search ? `?search=${encodeURIComponent(search)}` : "";
+  const response = await apiRequest<Job[] | PaginatedJobs>(`/jobs/saved/${query}`);
+  return Array.isArray(response) ? response : response.results;
+}
+
+export function listSavedJobIds() {
+  return apiRequest<number[]>("/jobs/saved/ids/");
+}
+
+export function saveJob(jobId: number) {
+  return apiRequest<{ saved: boolean }>(`/jobs/${jobId}/save/`, { method: "POST" });
+}
+
+export function unsaveJob(jobId: number) {
+  return apiRequest<null>(`/jobs/${jobId}/save/`, { method: "DELETE" });
+}

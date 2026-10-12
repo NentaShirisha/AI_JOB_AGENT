@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { useSavedJobs } from "../hooks/useSavedJobs";
 import type { JobMatch, PortalLink } from "../services/jobService";
 
 function postedLabel(value: string | null) {
@@ -45,6 +46,7 @@ export function PortalLinks({ links, query }: { links: PortalLink[]; query?: str
 
 
 export default function JobMatchList({ matches }: { matches: JobMatch[] }) {
+  const { isSaved, toggle } = useSavedJobs();
   if (!matches.length) return null;
   return (
     <ul className="card divide-y divide-line">
@@ -93,6 +95,14 @@ export default function JobMatchList({ matches }: { matches: JobMatch[] }) {
                     View posting ↗
                   </a>
                 )}
+                <button
+                  type="button"
+                  onClick={() => toggle(match.job)}
+                  aria-pressed={isSaved(match.job)}
+                  className={`btn btn-sm ${isSaved(match.job) ? "btn-ghost text-accent" : "btn-ghost"}`}
+                >
+                  {isSaved(match.job) ? "Saved ✓" : "Save"}
+                </button>
               </div>
             </div>
 

@@ -16,6 +16,7 @@ import {
   storeTokens,
   type RegisterPayload,
 } from "../services/authService";
+import { resetSavedJobs } from "./useSavedJobs";
 import type { User } from "../types/auth";
 
 interface AuthContextValue {
@@ -66,6 +67,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(() => {
     clearTokens();
+    resetSavedJobs();
     setUser(null);
   }, []);
 

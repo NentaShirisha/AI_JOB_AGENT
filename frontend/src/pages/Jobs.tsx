@@ -1,12 +1,14 @@
 import { FormEvent, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import PageHeader from "../components/PageHeader";
+import { resetSavedJobs } from "../hooks/useSavedJobs";
 import { ApiError } from "../services/api";
 import {
   createJob,
-  listJobs,
+  listSavedJobs,
   listSimilarJobs,
   matchJob,
+  unsaveJob,
   type Job,
   type JobMatch,
 } from "../services/jobService";
@@ -44,7 +46,7 @@ export default function Jobs() {
 
   async function refresh(term = search) {
     try {
-      setJobs(await listJobs(term));
+      setJobs(await listSavedJobs(term));
       setError(null);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "Could not load jobs.");
@@ -76,6 +78,17 @@ export default function Jobs() {
     }
   }
 
+  async function remove(job: Job) {
+    setJobs((current) => current.filter((item) => item.id !== job.id));
+    try {
+      await unsaveJob(job.id);
+      resetSavedJobs(); // other pages re-read which jobs are saved
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "Could not remove the job.");
+      refresh();
+    }
+  }
+
   async function calculateMatch(job: Job) {
     try {
       const result = await matchJob(job.id);
@@ -98,7 +111,7 @@ export default function Jobs() {
     <div className="page">
       <PageHeader
         title="Saved jobs"
-        description="Jobs from your searches, plus any you add yourself, such as a posting you found on LinkedIn or a company site."
+        description="Jobs you saved with the Save button, plus any you add yourself, such as a posting you found on LinkedIn or a company site."
         actions={
           <button type="button" onClick={() => setShowForm((value) => !value)} className="btn btn-secondary">
             {showForm ? "Close" : "Add a job"}
@@ -143,7 +156,11 @@ export default function Jobs() {
 
       {loading && <p className="text-sm text-muted">Loading…</p>}
       {!loading && jobs.length === 0 && (
-        <p className="empty">No saved jobs yet. Search in <Link to="/find-jobs" className="link">Find jobs</Link> or add one yourself.</p>
+        <p className="empty">
+          {search
+            ? "No saved jobs match that search."
+            : <>You haven't saved any jobs yet. Click <strong>Save</strong> on a job in <Link to="/find-jobs" className="link">Find jobs</Link>, Resume or Recommended, or add one yourself.</>}
+        </p>
       )}
 
       {jobs.length > 0 && (
@@ -176,6 +193,7 @@ export default function Jobs() {
                 {job.url && <a href={job.url} target="_blank" rel="noreferrer" className="btn btn-secondary btn-sm">View posting ↗</a>}
                 <button type="button" onClick={() => calculateMatch(job)} className="btn btn-ghost btn-sm">Check fit</button>
                 <button type="button" onClick={() => showSimilar(job)} className="btn btn-ghost btn-sm">Similar jobs</button>
+                <button type="button" onClick={() => remove(job)} className="btn btn-ghost btn-sm sm:ml-auto">Remove</button>
               </div>
               {similar[job.id] && (
                 <div className="mt-4 border-t border-line pt-3">
