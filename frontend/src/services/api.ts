@@ -16,10 +16,36 @@ function getAccessToken(): string | null {
   return localStorage.getItem("access_token");
 }
 
+let refreshing: Promise<boolean> | null = null;
+
+/** Swap the refresh token for a new access token; shared so parallel requests refresh once. */
+function refreshSession(): Promise<boolean> {
+  const refresh = localStorage.getItem("refresh_token");
+  if (!refresh) return Promise.resolve(false);
+  refreshing ??= fetch(`${API_BASE}/auth/refresh/`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ refresh }),
+  })
+    .then(async (response) => {
+      if (!response.ok) return false;
+      const tokens = (await response.json()) as { access: string; refresh?: string };
+      localStorage.setItem("access_token", tokens.access);
+      if (tokens.refresh) localStorage.setItem("refresh_token", tokens.refresh);
+      return true;
+    })
+    .catch(() => false)
+    .finally(() => {
+      refreshing = null;
+    });
+  return refreshing;
+}
+
 export async function apiRequest<T>(
   path: string,
   options: RequestInit = {},
   auth = true,
+  retried = false,
 ): Promise<T> {
   const headers = new Headers(options.headers);
   if (!(options.body instanceof FormData)) {
@@ -36,6 +62,11 @@ export async function apiRequest<T>(
     ...options,
     headers,
   });
+
+  // Expired sign-in: renew it quietly and repeat the request once.
+  if (response.status === 401 && auth && !retried && (await refreshSession())) {
+    return apiRequest<T>(path, options, auth, true);
+  }
 
   const text = await response.text();
   let data: unknown = null;
@@ -71,9 +102,13 @@ export async function apiRequest<T>(
 /** Download a file from an authenticated endpoint and save it with the server's filename. */
 export async function apiDownload(path: string, fallbackName: string): Promise<void> {
   const headers = new Headers();
-  const token = getAccessToken();
-  if (token) headers.set("Authorization", `Bearer ${token}`);
-  const response = await fetch(`${API_BASE}${path}`, { headers });
+  const send = () => {
+    const token = getAccessToken();
+    if (token) headers.set("Authorization", `Bearer ${token}`);
+    return fetch(`${API_BASE}${path}`, { headers });
+  };
+  let response = await send();
+  if (response.status === 401 && (await refreshSession())) response = await send();
   if (!response.ok) {
     let message = `Download failed (${response.status})`;
     try {
