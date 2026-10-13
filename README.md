@@ -209,12 +209,6 @@ Open **Find jobs**, type any role or keyword (e.g. `Strategic Finance Analyst`) 
 (e.g. `Hyderabad, India`). `POST /api/jobs/search/` queries every enabled source in parallel,
 de-duplicates, prefers roles open to that location, and ranks them against your parsed resume.
 
-| Source | Key in `.env` | Covers |
-|--------|---------------|--------|
-| JSearch (RapidAPI) | `JSEARCH_API_KEY` | Google for Jobs: LinkedIn, Indeed, Glassdoor, company sites |
-| Adzuna | `ADZUNA_APP_ID`, `ADZUNA_APP_KEY` | Job boards in India, UK, US and more |
-| Jooble | `JOOBLE_API_KEY` | Naukri, Indeed, Monster and 70+ boards |
-| Himalayas, Jobicy, RemoteOK, Remotive | none | Remote roles |
 
 All have free tiers. Without keys only remote roles are searched. LinkedIn, Indeed and Naukri have
 no public job API and forbid scraping, so every search also returns prefilled search links to them.
